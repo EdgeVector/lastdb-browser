@@ -25,7 +25,7 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LASTDB_SOCKET` | `$LASTDB_SOCKET_PATH` or `~/.lastdb/data/folddb.sock` | Node unix socket |
+| `LASTDB_SOCKET` | `$LASTDB_SOCKET_PATH` (set when the app starts through its `~/.local/bin` link to `lastdb`) | Node unix socket. The owner socket is `~/.lastdb/folddb.sock` since home format 16; read it with `lastdb status --json` (field `socket`). The built-in fallback in `server.mjs` and `bin/lastdb-browser` is still the old `~/.lastdb/data/folddb.sock`, so set this variable when you run the bridge by hand. |
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |
 
