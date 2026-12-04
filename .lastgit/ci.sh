@@ -1,10 +1,20 @@
 #!/usr/bin/env bash
 # Required CI gate for lastdb-browser (context: ci-required).
 #
-# The app is a Vite/React SPA plus a zero-dependency Node bridge. There is no
-# node to talk to inside CI, so this gate proves the tree builds and the bridge
-# parses — not that it can reach a database.
+# The app is a Vite/React SPA plus a zero-dependency Node bridge. This job
+# builds the shipped tree; node-proof renders that tree against real local nodes.
 set -euo pipefail
+
+echo "== manifest =="
+want_version="$(jq -r .version package.json)"
+jq -e --arg version "$want_version" '
+  .app_id == "lastdb-browser" and .version == $version
+  and (.dependencies | type == "object")
+  and (.dependencies | to_entries | all(.value | type == "string" and length > 0))
+' lastdb-app.json >/dev/null || {
+  echo "lastdb-app.json: version must match package.json and dependencies must map app IDs to ranges" >&2
+  exit 1
+}
 
 echo "== node =="
 node --version
@@ -25,6 +35,7 @@ echo "== shell entrypoints parse =="
 bash -n .lastgit/ci.sh
 bash -n bin/lastdb-browser
 bash -n bin/lastdb-browser-registry-prepare
+node --check scripts/check-on-node.mjs
 
 echo "== venue =="
 # GitHub is the gate of record since 2026-09-30.

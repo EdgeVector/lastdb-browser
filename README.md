@@ -7,6 +7,8 @@ databases ──▶ schemas ──▶ keys ──▶ record ──▶ field
 ```
 
 1. Select a database on the node to load its schemas.
+   Each database shows its grant role and current node permissions. Permissions are
+   reported by the node; an unopened database shows them as unavailable.
 2. Select a schema to inspect its definition and list its keys.
 3. Select a key (via cursor-paged browse or keyed lookup, including named alternate keys) to read its record.
 4. Inspect the record's metadata (`revision`, `created_by`, `updated_by`, `file`) and field values.
@@ -25,7 +27,9 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `LASTDB_SOCKET` | `$LASTDB_SOCKET_PATH` (set when the app starts through its `~/.local/bin` link to `lastdb`) | Node unix socket. The owner socket is `~/.lastdb/folddb.sock` since home format 16; read it with `lastdb status --json` (field `socket`). The built-in fallback in `server.mjs` and `bin/lastdb-browser` is still the old `~/.lastdb/data/folddb.sock`, so set this variable when you run the bridge by hand. |
+| `LASTDB_SOCKET_PATH` | set by the app launcher | App socket. It takes precedence over an explicit owner socket so launched record reads retain their app context. |
+| `LASTDB_SOCKET` | `$LASTDB_HOME/folddb.sock`, or `~/.lastdb/folddb.sock` | Explicit node socket when running the bridge directly. |
+| `LASTDB_HOME` | `~/.lastdb` | Node home used for the direct-launch socket fallback. |
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |
 
@@ -35,7 +39,7 @@ Every read uses the LastDB v1 App API (`POST /v1/x/databases` and `POST /v1/read
 
 | Level | Node call | Notes |
 |---|---|---|
-| 1 · Databases | `POST /v1/x/databases` `{ action: "list" }` | Personal, owned, and received shared databases on the node. |
+| 1 · Databases | `POST /v1/x/databases` `{ action: "list" }` | Databases on the node, with their current `role` and `may` permissions. |
 | 2 · Schemas | `POST /v1/x/databases` `{ action: "schemas", database, include_full: true }` | All schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
 | 3 · Keys (browse) | `POST /v1/read` `{ database, schema, keys_only: true, limit, cursor }` | Cursor-paged primary key identities; reads no field values. |
 | 3 · Keys (lookup) | `POST /v1/read` `{ database, schema, key \| range, via? }` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
@@ -55,4 +59,4 @@ src/useAsync.js    load-on-open with a stale-response guard
 src/components/    DatabaseList · SchemaList · KeyList · RecordPane · FieldPane · RequestLog
 ```
 
-The tests are deleted (Tom, 2026-10-09). The gate (`.lastgit/ci.sh`) runs `npm ci`, the build, syntax checks, and source checks.
+The tests are deleted (Tom, 2026-10-09). The gate (`.lastgit/ci.sh`) runs `npm ci`, the build, syntax checks, and source checks. The required `node-proof` job runs the built UI against a generated `lastdb dev up --preset org` session with a local relay. It captures rendered writer, contributor and reader permissions and the direct owner's home-based socket path, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts.

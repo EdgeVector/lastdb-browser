@@ -154,7 +154,7 @@ code, .mono { font-family: var(--mono); }
   border-right: 1px solid var(--border);
   background: var(--bg);
 }
-.col-databases { flex: 0 1 190px; min-width: 160px; }
+.col-databases { flex: 0 1 270px; min-width: 230px; }
 .col-schemas { flex: 0 1 260px; min-width: 195px; }
 .col-keys { flex: 0 1 290px; min-width: 200px; }
 .col-record { flex: 1.2 1 350px; min-width: 250px; }
@@ -232,6 +232,17 @@ code, .mono { font-family: var(--mono); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.row-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 6px;
+}
+.row-permissions .badge { text-transform: none; letter-spacing: 0; }
+.permission-allowed { font-weight: 600; }
+.permission-denied { opacity: 0.65; }
+.permission-unknown { font-style: italic; }
 
 .count {
   font-family: var(--mono);
