@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
+import { short } from './api.js';
 import { useAsync } from './useAsync.js';
 import DatabaseList from './components/DatabaseList.jsx';
 import SchemaList from './components/SchemaList.jsx';
@@ -7,6 +8,18 @@ import KeyList from './components/KeyList.jsx';
 import RecordPane from './components/RecordPane.jsx';
 import FieldPane from './components/FieldPane.jsx';
 import RequestLog from './components/RequestLog.jsx';
+
+/**
+ * Format a socket path so its tail (`apps.sock` / `folddb.sock` + parent dir)
+ * stays visible even in compact viewports, while `title` carries the full path.
+ */
+function formatSocketLabel(sock) {
+  if (!sock) return '';
+  const parts = sock.split('/').filter(Boolean);
+  if (parts.length <= 2) return sock;
+  const tail = parts.slice(-2).join('/');
+  return sock.length > 34 ? `…/${tail}` : sock;
+}
 
 /**
  * Drill-down flow:
@@ -20,6 +33,7 @@ export default function App() {
   const [databases, setDatabases] = useState([]);
   const [dbState, setDbState] = useState({ loading: true, error: null });
   const [database, setDatabase] = useState(null);
+  const [dbCollapsed, setDbCollapsed] = useState(false);
 
   const [catalog, setCatalog] = useState(null);
   const [catalogState, setCatalogState] = useState({ loading: false, error: null });
@@ -80,17 +94,26 @@ export default function App() {
     [database?.id, schema?.name, key?.hash, key?.range],
   );
 
+  function scrollColumnIntoView(selector) {
+    requestAnimationFrame(() => {
+      const el = columnsRef.current?.querySelector(selector);
+      el?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    });
+  }
+
   function selectDatabase(db) {
     setDatabase(db);
     setSchema(null);
     setKey(null);
     setField(null);
+    scrollColumnIntoView('.col-schemas');
   }
 
   function selectSchema(s) {
     setSchema(s);
     setKey(null);
     setField(null);
+    scrollColumnIntoView('.col-keys');
   }
 
   function selectKey(k) {
@@ -98,10 +121,12 @@ export default function App() {
       key != null && key.hash === k.hash && (key.range ?? null) === (k.range ?? null);
     setKey(k);
     if (!same) setField(null);
+    scrollColumnIntoView('.col-record');
   }
 
   function selectField(f) {
     setField(f);
+    if (f != null) setDbCollapsed(true);
     requestAnimationFrame(() => {
       if (columnsRef.current) {
         columnsRef.current.scrollTo({
@@ -114,31 +139,85 @@ export default function App() {
 
   const recordData = recordResult.data ?? null;
   const fieldValues = recordData?.record ?? {};
+  const statusTone = status == null ? 'unknown' : status.ok ? 'up' : 'down';
 
   return (
     <div className="app">
       <div className="topbar">
-        <h1>LastDB Browser</h1>
-        <span className="note" style={{ whiteSpace: 'nowrap' }}>
-          <span className={`dot ${status == null ? 'unknown' : status.ok ? 'up' : 'down'}`} />
+        <div className="brand">
+          <span className="brand-mark" aria-hidden="true">DB</span>
+          <h1>LastDB Browser</h1>
+        </div>
+
+        <span className={`status-pill ${statusTone}`}>
+          <span className={`dot ${statusTone}`} />
           {status == null ? 'connecting…' : status.ok ? 'node up' : 'node unreachable'}
         </span>
+
         {status?.socket && (
-          <span
-            className="note mono"
-            style={{ fontSize: 10.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-          >
-            {status.socket}
+          <span className="socket-chip" title={status.socket}>
+            {formatSocketLabel(status.socket)}
           </span>
         )}
+
+        <nav className="breadcrumbs" aria-label="Selection path">
+          <button
+            type="button"
+            className={`crumb${!database ? ' active' : ''}`}
+            onClick={() => {
+              setDbCollapsed(false);
+              scrollColumnIntoView('.col-databases');
+            }}
+            title={database ? `Database: ${database.name || database.id}` : 'Select a database'}
+          >
+            {database ? database.name || short(database.id, 8) : 'databases'}
+          </button>
+          {database && (
+            <>
+              <span className="crumb-sep">›</span>
+              <button
+                type="button"
+                className={`crumb${!schema ? ' active' : ''}`}
+                onClick={() => scrollColumnIntoView('.col-schemas')}
+                title={schema ? `Schema: ${schema.name}` : 'Select a schema'}
+              >
+                {schema ? schema.descriptive_name || schema.name : 'schemas'}
+              </button>
+            </>
+          )}
+          {schema && (
+            <>
+              <span className="crumb-sep">›</span>
+              <button
+                type="button"
+                className={`crumb${key && !field ? ' active' : ''}`}
+                onClick={() => scrollColumnIntoView(key ? '.col-record' : '.col-keys')}
+                title={key ? `Key: ${key.hash}${key.range != null ? ` / ${key.range}` : ''}` : 'Select a key'}
+              >
+                {key ? short(key.hash, 12) : 'keys'}
+              </button>
+            </>
+          )}
+          {field && (
+            <>
+              <span className="crumb-sep">›</span>
+              <button
+                type="button"
+                className="crumb active"
+                onClick={() => scrollColumnIntoView('.col-field')}
+                title={`Field: ${field}`}
+              >
+                {field}
+              </button>
+            </>
+          )}
+        </nav>
+
+        <span className="spacer" />
+
         <span className="shortcut-legend" aria-label="Keyboard shortcuts">
-          <span>Keyboard</span>
           <kbd>Tab</kbd><span>focus</span>
           <kbd>Enter</kbd><span>select</span>
-        </span>
-        <span className="spacer" />
-        <span className="note" style={{ whiteSpace: 'nowrap' }}>
-          databases → schemas → keys → record
         </span>
       </div>
 
@@ -148,6 +227,8 @@ export default function App() {
           loading={dbState.loading}
           error={dbState.error}
           selected={database}
+          collapsed={dbCollapsed}
+          onToggleCollapse={() => setDbCollapsed((c) => !c)}
           onSelect={selectDatabase}
           onRefresh={loadDatabases}
         />

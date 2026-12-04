@@ -9,16 +9,14 @@ const PAGE_SIZES = [25, 50, 100, 250];
  *
  *  · BROWSE pages primary keys via `POST /v1/read` (`keys_only: true`).
  *  · KEYED LOOKUP queries one key or range via `POST /v1/read` (`ReadByKey` /
- *    `ReadByRange`), using either the primary key or a named alternate key
- *    (`via`). Every returned record carries its primary `key`, so clicking any
- *    result opens that record in Level 4.
+ *    `ReadByRange`), using either the primary key or a named alternate key.
  */
 export default function KeyList({ database, schema, selectedKey, onSelect }) {
   const [limit, setLimit] = useState(50);
   const [browsePage, setBrowsePage] = useState({ cursor: null, start: 0 });
   const [browseHistory, setBrowseHistory] = useState([]);
   const [mode, setMode] = useState('browse'); // 'browse' | 'lookup'
-  const [via, setVia] = useState(''); // '' = primary, otherwise alternate key name
+  const [via, setVia] = useState('');
   const [hashInput, setHashInput] = useState('');
   const [rangeInput, setRangeInput] = useState('');
   const [lookup, setLookup] = useState(null);
@@ -88,9 +86,15 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
     return (
       <div className="col col-keys">
         <div className="col-head">
-          <div className="col-title">3 · Keys</div>
+          <div className="col-title">
+            <span className="step-num">3</span>
+            <span>Keys</span>
+          </div>
         </div>
-        <div className="empty">Pick a schema to list its keys.</div>
+        <div className="empty-state">
+          <strong>No schema selected</strong>
+          Pick a schema in column 2 to browse or look up its keys.
+        </div>
       </div>
     );
   }
@@ -99,26 +103,38 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
     <div className="col col-keys">
       <div className="col-head">
         <div className="col-title">
-          <span>3 · Keys</span>
+          <span className="step-num">3</span>
+          <span>Keys</span>
           {loading && <span className="spin" />}
+          <span className="spacer" style={{ flex: 1 }} />
+          <span className="mono" style={{ fontSize: 10, color: 'var(--fg-faint)', textTransform: 'none', letterSpacing: 0 }}>
+            {schema.descriptive_name || schema.name}
+          </span>
         </div>
-        <div className="toolbar">
+
+        <div className="segmented" role="tablist" aria-label="Key query mode">
           <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'browse'}
+            className={mode === 'browse' ? 'active' : ''}
             onClick={() => setMode('browse')}
-            style={mode === 'browse' ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
           >
-            browse
+            Browse
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'lookup'}
+            className={mode === 'lookup' ? 'active' : ''}
             onClick={() => setMode('lookup')}
-            style={mode === 'lookup' ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
           >
-            keyed lookup
+            Keyed lookup
           </button>
         </div>
 
         {mode === 'lookup' && (
-          <form onSubmit={runLookup} style={{ marginTop: 6, display: 'grid', gap: 5 }}>
+          <form onSubmit={runLookup} style={{ marginTop: 8, display: 'grid', gap: 6 }}>
             {altNames.length > 0 && (
               <select
                 value={via}
@@ -126,57 +142,55 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
                   setVia(e.target.value);
                   setLookup(null);
                 }}
-                style={{
-                  background: 'var(--bg)',
-                  color: 'inherit',
-                  border: '1px solid var(--border-strong)',
-                  borderRadius: 5,
-                  padding: '4px 8px',
-                  font: 'inherit',
-                }}
+                style={{ width: '100%' }}
               >
-                <option value="">primary key ({primaryDef.kind})</option>
+                <option value="">Primary key ({primaryDef.kind})</option>
                 {altNames.map((name) => (
                   <option key={name} value={name}>
-                    via {name} ({alternates[name].kind})
+                    Alternate: {name} ({alternates[name].kind})
                   </option>
                 ))}
               </select>
             )}
             <input
-              placeholder="hash coordinate…"
+              placeholder="Hash coordinate…"
               value={hashInput}
               onChange={(e) => setHashInput(e.target.value)}
             />
             {isHashRange && (
               <input
-                placeholder={`range (${activeKeyDef.range_type || 'String'}, or prefix)…`}
+                placeholder={`Range (${activeKeyDef.range_type || 'String'}, or prefix)…`}
                 value={rangeInput}
                 onChange={(e) => setRangeInput(e.target.value)}
               />
             )}
             <div className="toolbar" style={{ marginTop: 0 }}>
-              <button type="submit">
+              <button type="submit" className="btn-primary" disabled={!hashInput.trim()}>
                 {isHashRange && rangeInput.trim()
                   ? 'Exact key'
                   : isHashRange
                     ? 'All under hash'
-                    : 'Exact key'}
+                    : 'Find key'}
               </button>
               {isHashRange && (
-                <button type="button" onClick={runPrefix}>
+                <button type="button" onClick={runPrefix} disabled={!hashInput.trim()}>
                   Range prefix
                 </button>
               )}
+              {lookup && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLookup(null);
+                    setHashInput('');
+                    setRangeInput('');
+                  }}
+                >
+                  Clear
+                </button>
+              )}
             </div>
-            <div className="note">Keyed read via <code>POST /v1/read</code>.</div>
           </form>
-        )}
-
-        {mode === 'browse' && (
-          <div className="note" style={{ marginTop: 6 }}>
-            Cursor page via <code>POST /v1/read</code> (<code>keys_only</code>)
-          </div>
         )}
       </div>
 
@@ -184,10 +198,13 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
 
       <div className="col-body">
         {mode === 'lookup' && !lookup && !error && (
-          <div className="empty">Enter a hash coordinate to look up keys directly.</div>
+          <div className="empty-state">
+            <strong>Direct keyed lookup</strong>
+            Enter a hash coordinate{isHashRange ? ' (and optional range or prefix)' : ''} above.
+          </div>
         )}
         {!loading && !error && rows.length === 0 && (mode === 'browse' || lookup) && (
-          <div className="empty">No keys in this schema.</div>
+          <div className="empty-state">No matching keys found.</div>
         )}
         {rows.map((r, i) => {
           const k = r.key || {};
@@ -195,16 +212,20 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
             selectedKey &&
             selectedKey.hash === k.hash &&
             (selectedKey.range ?? null) === (k.range ?? null);
+          const fullTitle =
+            k.range != null ? `${k.hash || '(empty)'} / ${k.range}` : k.hash || '(empty)';
           return (
             <button
               key={`${k.hash ?? ''}|${k.range ?? ''}|${i}`}
+              type="button"
               className={`row${isSel ? ' sel' : ''}`}
               onClick={() => onSelect({ hash: k.hash ?? '', range: k.range ?? null })}
+              title={fullTitle}
             >
-              <div className="row-main">
-                <span className="row-name">{k.hash || '(empty)'}</span>
+              <div className="key-name">
+                {k.hash ? k.hash : <span className="val-empty">(empty hash)</span>}
               </div>
-              {k.range != null && <div className="row-sub">↳ {k.range}</div>}
+              {k.range != null && <div className="range-sub">↳ {k.range}</div>}
             </button>
           );
         })}
@@ -213,13 +234,25 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
       <div className="pager">
         {mode === 'browse' ? (
           <>
-            <button onClick={previousBrowsePage} disabled={browseHistory.length === 0 || loading}>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={previousBrowsePage}
+              disabled={browseHistory.length === 0 || loading}
+              title="Previous page"
+            >
               ←
             </button>
-            <button onClick={nextBrowsePage} disabled={!data?.has_more || loading}>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={nextBrowsePage}
+              disabled={!data?.has_more || loading}
+              title="Next page"
+            >
               →
             </button>
-            <span title="Cursor-paged primary key listing">
+            <span className="mono" title="Cursor-paged primary key listing">
               {rows.length ? `${browsePage.start + 1}–${browsePage.start + rows.length}` : '0'}
             </span>
             <span style={{ flex: 1 }} />
@@ -230,12 +263,7 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
                 setBrowsePage({ cursor: null, start: 0 });
                 setBrowseHistory([]);
               }}
-              style={{
-                background: 'var(--bg-raised)',
-                color: 'inherit',
-                border: '1px solid var(--border-strong)',
-                borderRadius: 4,
-              }}
+              style={{ padding: '2px 6px', fontSize: 11 }}
             >
               {PAGE_SIZES.map((n) => (
                 <option key={n} value={n}>

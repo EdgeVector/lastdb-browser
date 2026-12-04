@@ -144,13 +144,15 @@ export async function keyLookup(databaseId, schemaName, spec, { limit = 100, cur
 export async function record(databaseId, schemaName, key) {
   const keyInput = { hash: key.hash };
   if (key.range != null) keyInput.range = key.range;
+  const keyLabel =
+    key.range != null ? `${short(key.hash, 8)}/${short(key.range, 8)}` : short(key.hash);
   const page = await read(
     {
       database: databaseId,
       schema: schemaName,
       key: keyInput,
     },
-    `record ${short(key.hash)}`,
+    `record ${keyLabel}`,
   );
   return page.records?.[0] ?? null;
 }
