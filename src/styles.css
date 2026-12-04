@@ -241,7 +241,7 @@ code, .mono { font-family: var(--mono); }
 }
 .row-permissions .badge { text-transform: none; letter-spacing: 0; }
 .permission-allowed { font-weight: 600; }
-.permission-denied { opacity: 0.65; }
+.permission-denied { border-style: dashed; }
 .permission-unknown { font-style: italic; }
 
 .count {

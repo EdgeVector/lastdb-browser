@@ -24,6 +24,9 @@ echo "== install =="
 # `npm ci` needs the lockfile to match package.json; that is the point of the gate.
 npm ci
 
+echo "== dependency security =="
+npm audit --package-lock-only --audit-level=high
+
 echo "== build =="
 npm run build
 test -f dist/index.html || { echo "FAIL: dist/index.html not produced"; exit 1; }
