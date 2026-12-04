@@ -33,17 +33,17 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |
 
-## Node API calls
+## SDK calls
 
-Every read uses the LastDB v1 App API (`POST /v1/x/databases` and `POST /v1/read`), with no path to `/v1/write`:
+Every node operation goes through `@lastdb/app-sdk` (`connect`, `client.databases`, and `client.read`), with no path to `client.write`:
 
-| Level | Node call | Notes |
+| Level | SDK call | Notes |
 |---|---|---|
-| 1 · Databases | `POST /v1/x/databases` `{ action: "list" }` | Databases on the node, with their current `role` and `may` permissions. |
-| 2 · Schemas | `POST /v1/x/databases` `{ action: "schemas", database, include_full: true }` | All schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
-| 3 · Keys (browse) | `POST /v1/read` `{ database, schema, keys_only: true, limit, cursor }` | Cursor-paged primary key identities; reads no field values. |
-| 3 · Keys (lookup) | `POST /v1/read` `{ database, schema, key \| range, via? }` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
-| 4 · Record | `POST /v1/read` `{ database, schema, key }` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`) for one primary key. |
+| 1 · Databases | `client.databases({ action: "list" })` | Databases on the node, with their current `role` and `may` permissions. |
+| 2 · Schemas | `client.databases({ action: "schemas", database, include_full: true })` + batched `client.read` (`keys_only: true, limit: 1`) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
+| 3 · Keys (browse) | `client.read([{ database, schema, keys_only: true, limit, cursor }])` | Cursor-paged primary key identities; reads no field values. |
+| 3 · Keys (lookup) | `client.read([{ database, schema, key \| range, via? }])` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
+| 4 · Record | `client.read([{ database, schema, key }])` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
 | 5 · Field | none | Reuses the field value and schema metadata already loaded. |
 
 ## Files
