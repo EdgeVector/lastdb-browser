@@ -196,6 +196,16 @@ export default function RecordPane({
                     </dd>
                   </>
                 )}
+                {data.inline_file && (
+                  <>
+                    <dt>inline file</dt>
+                    <dd>
+                      {formatBytes(data.inline_file.size)}
+                      {data.inline_file.media_type ? ` · ${data.inline_file.media_type}` : ''}
+                      {data.inline_file.name ? ` · ${data.inline_file.name}` : ''}
+                    </dd>
+                  </>
+                )}
               </dl>
             </div>
 

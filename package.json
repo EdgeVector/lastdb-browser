@@ -1,7 +1,7 @@
 {
   "name": "lastdb-browser",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "type": "module",
   "description": "Interactive data browser for a local LastDB node: databases -> schemas -> keys -> records -> fields.",
   "scripts": {
@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@lastdb/app-sdk": "https://github.com/EdgeVector/lastdb/releases/download/sdk-v0.27.0/lastdb-app-sdk-0.27.0.tgz"
   }
 }

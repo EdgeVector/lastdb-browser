@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// LastDB Browser — HTTP bridge.
+// LastDB Browser — HTTP bridge powered by `@lastdb/app-sdk`.
 //
-// Browsers cannot speak to a unix socket, so this process is the thin read-only
-// bridge between the React UI and the node's v1 App API (`POST /v1/x/databases`
-// and `POST /v1/read`). There is no route to `/v1/write` or any mutation path.
+// Browsers cannot speak to a Unix socket directly, so this process forwards
+// read-only UI requests through `@lastdb/app-sdk` (`client.databases` and
+// `client.read`). There is no route to `client.write` or any mutation path.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,59 +12,78 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  APP_API_READS_PER_REQUEST,
+  AppApiError,
+  LastDbError,
+  TransportError,
+  connect,
+} from '@lastdb/app-sdk';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const SOCKET =
-  process.env.LASTDB_SOCKET_PATH ||
-  process.env.LASTDB_SOCKET ||
-  path.join(process.env.LASTDB_HOME || path.join(os.homedir(), '.lastdb'), 'folddb.sock');
-const APP_ID = process.env.LASTDB_APP || null;
+function expandHome(raw) {
+  if (raw === '~') return os.homedir();
+  if (raw.startsWith('~/')) return path.join(os.homedir(), raw.slice(2));
+  return raw;
+}
+
+function resolveSocketPath() {
+  const appSocket = process.env.LASTDB_SOCKET_PATH?.trim();
+  if (appSocket) return expandHome(appSocket);
+  const explicitSocket =
+    process.env.LASTDB_SOCKET?.trim() || process.env.FOLDDB_SOCKET_PATH?.trim();
+  if (explicitSocket) return expandHome(explicitSocket);
+  const homeRaw = process.env.LASTDB_HOME?.trim();
+  const home = homeRaw ? expandHome(homeRaw) : path.join(os.homedir(), '.lastdb');
+  return path.join(home, 'folddb.sock');
+}
+
+const SOCKET = resolveSocketPath();
 const PORT = Number(process.env.LASTDB_BROWSER_PORT || process.env.PORT || 7666);
 const HOST = '127.0.0.1';
 const CLIENT_ID = 'lastdb-browser';
 const DIST = path.join(__dirname, 'dist');
 
 // ---------------------------------------------------------------------------
-// node call
+// LastDB SDK client
 // ---------------------------------------------------------------------------
 
-/**
- * One request to the LastDB node over the unix socket.
- *
- * Works on both the owner socket (`folddb.sock`) and the app socket
- * (`apps.sock`, where `LASTDB_APP` supplies `X-LastDB-App`).
- */
-function callNode({ method = 'POST', target, body = null }) {
-  return new Promise((resolve, reject) => {
-    const headers = { 'X-LastDB-Client': CLIENT_ID, Accept: 'application/json' };
-    if (APP_ID) headers['X-LastDB-App'] = APP_ID;
-    let payload = null;
-    if (body != null) {
-      payload = Buffer.from(typeof body === 'string' ? body : JSON.stringify(body));
-      headers['Content-Type'] = 'application/json';
-      headers['Content-Length'] = String(payload.length);
-    }
+let cachedClient = null;
+let cachedSocket = null;
 
-    const started = Date.now();
-    const req = http.request({ socketPath: SOCKET, path: target, method, headers }, (res) => {
-      const chunks = [];
-      res.on('data', (c) => chunks.push(c));
-      res.on('end', () => {
-        const raw = Buffer.concat(chunks);
-        resolve({
-          status: res.statusCode,
-          raw,
-          ms: Date.now() - started,
-          contentType: res.headers['content-type'] || '',
-        });
-      });
-    });
-    req.on('error', reject);
-    req.setTimeout(60_000, () => req.destroy(new Error('node request timed out after 60s')));
-    if (payload) req.write(payload);
-    req.end();
+async function getClient() {
+  const socketPath = resolveSocketPath();
+  if (cachedClient && cachedSocket === socketPath) return cachedClient;
+  const client = await connect({
+    appId: CLIENT_ID,
+    socketPath,
+    timeoutMs: 60_000,
+    requireApiVersion: 0,
   });
+  cachedClient = client;
+  cachedSocket = socketPath;
+  return client;
+}
+
+function maybeResetClient(err) {
+  if (err instanceof TransportError && err.kind === 'connect') {
+    cachedClient = null;
+    cachedSocket = null;
+  }
+}
+
+function formatError(err, fallback = 'node request failed') {
+  if (!err) return fallback;
+  if (typeof err === 'string') return err;
+  if (err instanceof AppApiError) {
+    return err.code ? `${err.message} (${err.code})` : err.message;
+  }
+  if (typeof err === 'object') {
+    const msg = err.message || fallback;
+    return err.code ? `${msg} (${err.code})` : msg;
+  }
+  return fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -161,39 +180,6 @@ function sendJson(res, status, value, extraHeaders = {}) {
   res.end(body);
 }
 
-function formatNodeError(errObj, fallback) {
-  if (!errObj) return fallback;
-  if (typeof errObj === 'string') return errObj;
-  if (typeof errObj === 'object') {
-    const msg = errObj.message || fallback;
-    return errObj.code ? `${msg} (${errObj.code})` : msg;
-  }
-  return fallback;
-}
-
-function relay(res, nodeRes, meta = {}) {
-  const text = nodeRes.raw.toString('utf8');
-  let parsed = null;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    /* plain-text answer */
-  }
-  const envelope = {
-    ok: nodeRes.status >= 200 && nodeRes.status < 300 && parsed?.ok !== false && !parsed?.error,
-    status: nodeRes.status,
-    ms: nodeRes.ms,
-    bytes: nodeRes.raw.length,
-    ...meta,
-  };
-  if (parsed !== null) envelope.data = parsed;
-  else envelope.error = text.trim() || `node returned ${nodeRes.status}`;
-  if (!envelope.ok && parsed !== null) {
-    envelope.error = formatNodeError(parsed.error, parsed.message || text.trim());
-  }
-  sendJson(res, 200, envelope);
-}
-
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -274,25 +260,25 @@ const server = http.createServer(async (req, res) => {
   try {
     // --- bridge & node health ----------------------------------------------
     if (p === '/db/health') {
-      const socketExists = fs.existsSync(SOCKET);
+      const sock = resolveSocketPath();
+      const socketExists = fs.existsSync(sock);
       let nodeOk = false;
       let nodeMs = null;
       if (socketExists) {
+        const started = Date.now();
         try {
-          const probe = await callNode({
-            method: 'POST',
-            target: '/v1/x/databases',
-            body: { action: 'list' },
-          });
-          nodeOk = probe.status === 200;
-          nodeMs = probe.ms;
-        } catch {
+          const client = await getClient();
+          await client.databases({ action: 'list' });
+          nodeOk = true;
+          nodeMs = Date.now() - started;
+        } catch (err) {
+          maybeResetClient(err);
           nodeOk = false;
         }
       }
       sendJson(res, 200, {
         ok: nodeOk,
-        socket: SOCKET,
+        socket: sock,
         socket_exists: socketExists,
         node_ms: nodeMs,
       });
@@ -301,96 +287,85 @@ const server = http.createServer(async (req, res) => {
 
     // --- Level 1: databases on the node ------------------------------------
     if (p === '/db/databases' && req.method === 'GET') {
-      const nodeRes = await callNode({
-        method: 'POST',
-        target: '/v1/x/databases',
-        body: { action: 'list' },
-      });
-      relay(res, nodeRes);
+      const started = Date.now();
+      try {
+        const client = await getClient();
+        const data = await client.databases({ action: 'list' });
+        const ms = Date.now() - started;
+        const bytes = Buffer.byteLength(JSON.stringify(data));
+        sendJson(res, 200, { ok: true, status: 200, ms, bytes, data });
+      } catch (err) {
+        maybeResetClient(err);
+        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        sendJson(res, 200, {
+          ok: false,
+          status,
+          ms: Date.now() - started,
+          error: formatError(err),
+        });
+      }
       return;
     }
 
     // --- Level 2: schemas on one database ----------------------------------
     if (p === '/db/schemas' && req.method === 'GET') {
       const database = url.searchParams.get('database');
-      const db = database && database.trim() ? database.trim() : null;
-      const body = { action: 'schemas', include_full: true };
-      if (db) body.database = db;
-      const nodeRes = await callNode({
-        method: 'POST',
-        target: '/v1/x/databases',
-        body,
-      });
-      if (nodeRes.status < 200 || nodeRes.status >= 300) {
-        relay(res, nodeRes, { database: db });
-        return;
-      }
-      let parsed = null;
+      const db = database && database.trim() ? database.trim() : undefined;
+      const started = Date.now();
       try {
-        parsed = JSON.parse(nodeRes.raw.toString('utf8'));
-      } catch {
-        relay(res, nodeRes, { database: db });
-        return;
-      }
-      if (!parsed || parsed.ok === false || parsed.error || !Array.isArray(parsed.schemas)) {
-        relay(res, nodeRes, { database: db });
-        return;
-      }
+        const client = await getClient();
+        const reqBody = { action: 'schemas', include_full: true };
+        if (db) reqBody.database = db;
+        const reply = await client.databases(reqBody);
+        const rawSchemas = Array.isArray(reply.schemas) ? reply.schemas : [];
 
-      // Probe 1 key per schema in batches of 64 (`reads_per_request` cap) so the
-      // UI can hide registered schemas that currently hold zero keys in O(1) per
-      // schema (~10-15ms total) without counting records.
-      const BATCH_SIZE = 64;
-      const schemas = parsed.schemas.map((s) => ({ ...s }));
-      let totalMs = nodeRes.ms;
-      let totalBytes = nodeRes.raw.length;
-      for (let i = 0; i < schemas.length; i += BATCH_SIZE) {
-        const slice = schemas.slice(i, i + BATCH_SIZE);
-        const probeRes = await callNode({
-          method: 'POST',
-          target: '/v1/read',
-          body: {
-            reads: slice.map((s) => ({
+        // Probe 1 key per schema in `APP_API_READS_PER_REQUEST` (64) batches via
+        // `client.read` so registered schemas with zero keys are marked
+        // `has_data: false` in O(1) per schema without counting records.
+        const schemas = rawSchemas.map((s) => ({ ...s }));
+        for (let i = 0; i < schemas.length; i += APP_API_READS_PER_REQUEST) {
+          const slice = schemas.slice(i, i + APP_API_READS_PER_REQUEST);
+          const probeResults = await client.read(
+            slice.map((s) => ({
               ...(db ? { database: db } : {}),
               schema: s.name,
               keys_only: true,
               limit: 1,
             })),
-          },
-        });
-        totalMs += probeRes.ms;
-        totalBytes += probeRes.raw.length;
-        if (probeRes.status >= 200 && probeRes.status < 300) {
-          try {
-            const probeJson = JSON.parse(probeRes.raw.toString('utf8'));
-            const results = probeJson?.results ?? [];
-            slice.forEach((s, idx) => {
-              const item = results[idx];
-              if (item && Array.isArray(item.keys)) {
-                s.has_data = item.keys.length > 0;
-              }
-            });
-          } catch {
-            /* keep has_data as null if probe JSON cannot be parsed */
-          }
+          );
+          slice.forEach((s, idx) => {
+            const item = probeResults[idx];
+            if (item && 'keys' in item && Array.isArray(item.keys)) {
+              s.has_data = item.keys.length > 0;
+            }
+          });
         }
-      }
 
-      sendJson(res, 200, {
-        ok: true,
-        status: nodeRes.status,
-        ms: totalMs,
-        bytes: totalBytes,
-        database: db,
-        data: {
-          ...parsed,
-          schemas,
-        },
-      });
+        const data = { ...reply, schemas };
+        const ms = Date.now() - started;
+        const bytes = Buffer.byteLength(JSON.stringify(data));
+        sendJson(res, 200, {
+          ok: true,
+          status: 200,
+          ms,
+          bytes,
+          database: db ?? null,
+          data,
+        });
+      } catch (err) {
+        maybeResetClient(err);
+        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        sendJson(res, 200, {
+          ok: false,
+          status,
+          ms: Date.now() - started,
+          error: formatError(err),
+        });
+      }
       return;
     }
 
-    // --- Levels 3 & 4: keys and records via POST /v1/read ------------------
+    // --- Levels 3 & 4: keys and records via `client.read` ------------------
     if (p === '/db/read' && req.method === 'POST') {
       const rawBody = await readBody(req);
       let parsedBody;
@@ -407,50 +382,49 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, { ok: false, status: 400, error: err.message });
         return;
       }
-      const nodeRes = await callNode({
-        method: 'POST',
-        target: '/v1/read',
-        body: { reads: [item] },
-      });
-      const text = nodeRes.raw.toString('utf8');
-      let nodeJson = null;
+      const started = Date.now();
       try {
-        nodeJson = JSON.parse(text);
-      } catch {
-        /* plain-text refusal */
-      }
-      if (nodeRes.status < 200 || nodeRes.status >= 300 || !nodeJson) {
-        relay(res, nodeRes);
-        return;
-      }
-      const first = nodeJson.results?.[0];
-      if (!first) {
+        const client = await getClient();
+        const [first] = await client.read([item]);
+        const ms = Date.now() - started;
+        const bytes = Buffer.byteLength(JSON.stringify(first ?? null));
+        if (!first) {
+          sendJson(res, 200, {
+            ok: false,
+            status: 500,
+            ms,
+            bytes,
+            error: 'SDK read returned no result item',
+          });
+          return;
+        }
+        if ('error' in first && first.error) {
+          sendJson(res, 200, {
+            ok: false,
+            status: 400,
+            ms,
+            bytes,
+            error: formatError(first.error, 'read failed'),
+          });
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          status: 200,
+          ms,
+          bytes,
+          data: first,
+        });
+      } catch (err) {
+        maybeResetClient(err);
+        const status = err instanceof LastDbError && err.status ? err.status : 503;
         sendJson(res, 200, {
           ok: false,
-          status: 500,
-          ms: nodeRes.ms,
-          bytes: nodeRes.raw.length,
-          error: 'node /v1/read reply had no result item',
+          status,
+          ms: Date.now() - started,
+          error: formatError(err),
         });
-        return;
       }
-      if (first.error) {
-        sendJson(res, 200, {
-          ok: false,
-          status: 400,
-          ms: nodeRes.ms,
-          bytes: nodeRes.raw.length,
-          error: formatNodeError(first.error, 'read failed'),
-        });
-        return;
-      }
-      sendJson(res, 200, {
-        ok: true,
-        status: nodeRes.status,
-        ms: nodeRes.ms,
-        bytes: nodeRes.raw.length,
-        data: first,
-      });
       return;
     }
 
@@ -484,6 +458,13 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 500, { ok: false, error: err.message });
   }
 });
+
+function shutdown() {
+  server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 2000).unref();
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 server.listen(PORT, HOST, () => {
   console.log(`[bridge] LastDB Browser bridge on http://${HOST}:${PORT}`);
