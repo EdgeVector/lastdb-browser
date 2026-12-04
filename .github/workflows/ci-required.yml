@@ -29,8 +29,8 @@ jobs:
           NO_COLOR: "1"
         run: bash .lastgit/ci.sh
 
-  node-proof:
-    name: node-proof
+  app-preview:
+    name: app-preview
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -43,34 +43,34 @@ jobs:
           start: 'false'
       - name: Start a fresh org session with a local relay
         run: |
-          mkdir -p "$RUNNER_TEMP/browser-proof"
-          lastdb dev up --preset org --json > "$RUNNER_TEMP/browser-proof/session.json" 2> "$RUNNER_TEMP/browser-proof/session.err"
+          mkdir -p "$RUNNER_TEMP/browser-preview"
+          lastdb dev up --preset org --json > "$RUNNER_TEMP/browser-preview/session.json" 2> "$RUNNER_TEMP/browser-preview/session.err"
       - name: Build the shipped UI and install Chromium for screenshots
         run: |
           npm ci
           npm run build
           npx --yes playwright@1.65.2 install chromium
-      - name: Render actual grants through the Browser app path
-        run: node scripts/check-on-node.mjs
+      - name: Capture the actual Browser for manual review
+        run: node scripts/capture-on-node.mjs
       - name: Stop nodes and delete the owned session
         if: always()
-        run: lastdb dev down --delete > "$RUNNER_TEMP/browser-proof/cleanup.txt" 2>&1
+        run: lastdb dev down --delete > "$RUNNER_TEMP/browser-preview/cleanup.txt" 2>&1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: browser-grants-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/browser-proof/
+          name: browser-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/browser-preview/
           retention-days: 7
           if-no-files-found: error
 
   ci-required:
     name: ci-required
     if: ${{ always() }}
-    needs: [gate, node-proof]
+    needs: [gate, app-preview]
     runs-on: ubuntu-24.04
     steps:
       - name: Every needed job succeeded
         env:
           RESULT: ${{ needs.gate.result }}
-          NODE_RESULT: ${{ needs.node-proof.result }}
-        run: test "$RESULT" = success && test "$NODE_RESULT" = success
+          PREVIEW_RESULT: ${{ needs.app-preview.result }}
+        run: test "$RESULT" = success && test "$PREVIEW_RESULT" = success

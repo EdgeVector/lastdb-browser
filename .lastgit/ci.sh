@@ -2,7 +2,7 @@
 # Required CI gate for lastdb-browser (context: ci-required).
 #
 # The app is a Vite/React SPA plus a zero-dependency Node bridge. This job
-# builds the shipped tree; node-proof renders that tree against real local nodes.
+# builds the shipped tree; app-preview captures that tree against real local nodes.
 set -euo pipefail
 
 echo "== manifest =="
@@ -38,7 +38,7 @@ echo "== shell entrypoints parse =="
 bash -n .lastgit/ci.sh
 bash -n bin/lastdb-browser
 bash -n bin/lastdb-browser-registry-prepare
-node --check scripts/check-on-node.mjs
+node --check scripts/capture-on-node.mjs
 
 echo "== venue =="
 # GitHub is the gate of record since 2026-09-30.
