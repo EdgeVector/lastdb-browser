@@ -74,7 +74,7 @@ export async function schemas(databaseId) {
   const payload = await call(
     `/db/schemas${qs}`,
     undefined,
-    `schemas ${short(databaseId || 'personal', 10)}`,
+    `schemas ${short(databaseId || 'default', 10)}`,
   );
   return {
     fetched_at: new Date().toISOString(),

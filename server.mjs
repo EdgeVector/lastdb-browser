@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const SOCKET =
-  process.env.LASTDB_SOCKET ||
   process.env.LASTDB_SOCKET_PATH ||
-  path.join(os.homedir(), '.lastdb/data/folddb.sock');
+  process.env.LASTDB_SOCKET ||
+  path.join(process.env.LASTDB_HOME || path.join(os.homedir(), '.lastdb'), 'folddb.sock');
 const APP_ID = process.env.LASTDB_APP || null;
 const PORT = Number(process.env.LASTDB_BROWSER_PORT || process.env.PORT || 7666);
 const HOST = '127.0.0.1';

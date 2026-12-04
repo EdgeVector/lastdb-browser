@@ -19,7 +19,8 @@ APP_ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 
 PORT="${LASTDB_BROWSER_PORT:-${PORT:-7666}}"
 export PORT
-export LASTDB_SOCKET="${LASTDB_SOCKET:-${LASTDB_SOCKET_PATH:-$HOME/.lastdb/data/folddb.sock}}"
+NODE_HOME="${LASTDB_HOME:-$HOME/.lastdb}"
+export LASTDB_SOCKET="${LASTDB_SOCKET_PATH:-${LASTDB_SOCKET:-$NODE_HOME/folddb.sock}}"
 
 if [ ! -S "$LASTDB_SOCKET" ]; then
   echo "lastdb-browser: no LastDB socket at $LASTDB_SOCKET" >&2
@@ -38,7 +39,7 @@ case "${1:-}" in
   -h|--help)
     echo "usage: lastdb-browser [--no-open]"
     echo "  LASTDB_BROWSER_PORT  listen port (default 7666)"
-    echo "  LASTDB_SOCKET        node socket (default ~/.lastdb/data/folddb.sock)"
+    echo "  LASTDB_SOCKET        node socket (default LASTDB_HOME/folddb.sock or ~/.lastdb/folddb.sock)"
     exit 0
     ;;
   *)
