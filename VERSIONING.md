@@ -19,6 +19,8 @@ versions and LastDB's program/API version. The existing source gate runs
 `python3 scripts/check-app-versioning.py`; the required preview job builds and
 captures the actual UI on a disposable local-relay session for manual review.
 
-Version 0.2.3 adds the documented compatibility policy and source check without
+Versions 0.2.3 and 0.2.4 add the documented compatibility policy and source check without
 changing the launcher, bridge, schema declarations, permissions or dependency
 minimums. Its app dependency map remains empty.
+Version 0.2.4 carries the final shared source checker, which also refuses empty
+dependency IDs. The native publisher already rejects invalid app IDs.
