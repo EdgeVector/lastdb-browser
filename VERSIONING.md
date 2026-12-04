@@ -1,26 +1,25 @@
-# Browser compatibility
+# LastDB Browser compatibility contract
 
-Browser follows the [shared app versioning policy](https://github.com/EdgeVector/lastdb/blob/main/docs/app-versioning.md).
-Its public contract remains experimental while the bridge routes and user
-interface evolve. A breaking public change increments the 0.x minor version;
-compatible fixes increment patch. Promotion to 1.0 requires a separate contract
-and upgrade review.
+LastDB Browser is a stable `1.x` app. Its release follows the [common LastDB app versioning policy](https://github.com/EdgeVector/lastdb/blob/main/docs/app-versioning.md).
 
-The supported surface today is the `lastdb-browser` launcher, `--no-open` and
-`--help`, its documented port/socket environment variables, and browsing
-databases, schemas, keys, records, fields and actual permissions through the
-local bridge. Browser owns no schemas or stored app records and requests read
-access only. An app patch must preserve these permissions and existing LastDB
-data. UI structure and bridge response shapes are not yet a stable 1.x API.
+A `stable` registry channel is a distribution lane; the declared `stable` stage in `app-versioning.json` and `1.x` SemVer define the compatibility promise below.
 
-The app release is declared in `lastdb-app.json`, `package.json`, and both root
-package entries in `package-lock.json`. It is independent of npm dependency
-versions and LastDB's program/API version. The existing source gate runs
-`python3 scripts/check-app-versioning.py`; the required preview job builds and
-captures the actual UI on a disposable local-relay session for manual review.
+## Supported public contract
 
-Versions 0.2.3 and 0.2.4 add the documented compatibility policy and source check without
-changing the launcher, bridge, schema declarations, permissions or dependency
-minimums. Its app dependency map remains empty.
-Version 0.2.4 carries the final shared source checker, which also refuses empty
-dependency IDs. The native publisher already rejects invalid app IDs.
+- **CLI launcher (`lastdb-browser`)**:
+  - Options: `--no-open`, `--help` (`-h`), and `--version` (`-V`), plus non-zero exit (`2`) on unknown flags.
+  - Environment variables: `LASTDB_SOCKET_PATH` (managed app socket precedence), `LASTDB_SOCKET` (explicit socket override), `LASTDB_HOME` (direct fallback home), `LASTDB_APP` (`X-LastDB-App` header on the app socket), and `LASTDB_BROWSER_PORT` / `PORT` (loopback listen port, default `7666`).
+- **Permissions and data preservation**:
+  - Browser owns **no** schemas (`"schemas": []`) and writes **no** records (`"write": []`), requesting read access (`"read": "*"`) and the `"databases"` extension (`"extensions": ["databases"]`) only.
+  - Compatible `1.x` minor and patch releases preserve existing LastDB node data untouched and do not broaden required write grants.
+- **Interactive node browsing and local bridge boundary**:
+  - Five-stage read-only inspection (`databases -> schemas -> keys -> record -> field`) over `@lastdb/app-sdk` (`client.databases` and `client.read`), surfacing each database's current role and effective `may` permissions.
+  - Loopback-only HTTP bridge (`127.0.0.1`) enforcing trusted loopback `Host` headers, same-origin `Origin` / `Sec-Fetch-Site` checks on `/db/*`, `Content-Type: application/json` on `POST` routes, and non-executable local file reveal/open safeguards.
+
+Internal React component structure, visual styling tokens, and `/db/*` browser-to-bridge JSON shapes between the bundled SPA and bundled `server.mjs` evolve together inside each shipped release and are not an external cross-version library API.
+
+Breaking a supported launcher command, flag, environment variable, or read-only permission boundary requires a major release (`2.0.0`). Compatible feature additions increment minor (`1.MINOR.0`); compatible fixes, UI refinements, documentation, and release tooling increment patch (`1.MINOR.PATCH`).
+
+## Version sources and release evidence
+
+`lastdb-app.json`, `package.json`, and both root package entries in `package-lock.json` declare the app release version; runtime `lastdb-browser --version` reads `package.json`. `scripts/check-app-versioning.py` verifies source alignment in the required CI gate, while the required `app-preview` job installs and captures the built app across `writer`, `contributor`, `reader`, and direct `owner` nodes on an isolated local-relay session.

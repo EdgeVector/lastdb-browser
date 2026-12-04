@@ -17,6 +17,32 @@ while [ -L "$SELF" ]; do
 done
 APP_ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 
+OPEN_BROWSER=1
+case "${1:-}" in
+  -V|--version)
+    exec node "$APP_ROOT/server.mjs" --version
+    ;;
+  -h|--help)
+    echo "usage: lastdb-browser [--no-open] [--version] [--help]"
+    echo "  LASTDB_BROWSER_PORT  listen port (default 7666)"
+    echo "  LASTDB_SOCKET_PATH   managed app socket (set by lastdb app run)"
+    echo "  LASTDB_SOCKET        explicit node socket (default LASTDB_HOME/folddb.sock or ~/.lastdb/folddb.sock)"
+    echo "  LASTDB_HOME          node home for direct socket fallback (default ~/.lastdb)"
+    exit 0
+    ;;
+  --no-open)
+    OPEN_BROWSER=0
+    shift
+    ;;
+  "")
+    ;;
+  *)
+    echo "lastdb-browser: unknown option: $1" >&2
+    echo "usage: lastdb-browser [--no-open] [--version] [--help]" >&2
+    exit 2
+    ;;
+esac
+
 PORT="${LASTDB_BROWSER_PORT:-${PORT:-7666}}"
 export PORT
 NODE_HOME="${LASTDB_HOME:-$HOME/.lastdb}"
@@ -34,18 +60,9 @@ if [ ! -f "$APP_ROOT/dist/index.html" ]; then
   exit 1
 fi
 
-case "${1:-}" in
-  --no-open) shift ;;
-  -h|--help)
-    echo "usage: lastdb-browser [--no-open]"
-    echo "  LASTDB_BROWSER_PORT  listen port (default 7666)"
-    echo "  LASTDB_SOCKET        node socket (default LASTDB_HOME/folddb.sock or ~/.lastdb/folddb.sock)"
-    exit 0
-    ;;
-  *)
-    # Give the bridge a moment to bind before pointing a browser at it.
-    ( sleep 1; command -v open >/dev/null 2>&1 && open "http://127.0.0.1:$PORT" || true ) &
-    ;;
-esac
+if [ "$OPEN_BROWSER" = "1" ]; then
+  # Give the bridge a moment to bind before pointing a browser at it.
+  ( sleep 1; command -v open >/dev/null 2>&1 && open "http://127.0.0.1:$PORT" || true ) &
+fi
 
 exec node "$APP_ROOT/server.mjs"

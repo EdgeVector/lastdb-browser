@@ -22,6 +22,12 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+if (process.argv.includes('--version') || process.argv.includes('-V')) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+  console.log(`lastdb-browser ${pkg.version}`);
+  process.exit(0);
+}
+
 function expandHome(raw) {
   if (raw === '~') return os.homedir();
   if (raw.startsWith('~/')) return path.join(os.homedir(), raw.slice(2));
@@ -169,22 +175,84 @@ async function openSourceFile(raw, reveal) {
 // http plumbing
 // ---------------------------------------------------------------------------
 
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+const TRUSTED_HOSTS = new Set([
+  `127.0.0.1:${PORT}`,
+  `localhost:${PORT}`,
+  `[::1]:${PORT}`,
+  ...(process.env.LASTDB_BROWSER_ALLOW_DEV_ORIGIN === '1'
+    ? ['127.0.0.1:7667', 'localhost:7667', '[::1]:7667']
+    : []),
+]);
+const TRUSTED_ORIGINS = new Set(Array.from(TRUSTED_HOSTS, (h) => `http://${h}`));
+
+function isTrustedHost(req) {
+  const host = (req.headers.host || '').trim().toLowerCase();
+  return TRUSTED_HOSTS.has(host);
+}
+
+function checkBridgeBoundary(req, { requireOrigin = false } = {}) {
+  if (!isTrustedHost(req)) {
+    return { status: 403, error: 'untrusted Host header' };
+  }
+  if (req.method === 'OPTIONS') {
+    return { status: 403, error: 'cross-origin preflight refused' };
+  }
+  const secFetchSite = (req.headers['sec-fetch-site'] || '').trim().toLowerCase();
+  if (secFetchSite && secFetchSite !== 'same-origin') {
+    if (!(req.method === 'GET' && secFetchSite === 'none')) {
+      return { status: 403, error: `cross-origin request refused (${secFetchSite})` };
+    }
+  }
+  const origin = (req.headers.origin || '').trim().toLowerCase();
+  if (requireOrigin && !origin) {
+    return { status: 403, error: 'Origin header required' };
+  }
+  if (origin && !TRUSTED_ORIGINS.has(origin)) {
+    return { status: 403, error: 'untrusted Origin header' };
+  }
+  if (req.method === 'POST') {
+    const contentType = (req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (contentType !== 'application/json') {
+      return { status: 415, error: 'Content-Type must be application/json' };
+    }
+  }
+  return null;
+}
+
 function sendJson(res, status, value, extraHeaders = {}) {
   const body = Buffer.from(JSON.stringify(value));
   res.writeHead(status, {
     'Content-Type': 'application/json',
     'Content-Length': body.length,
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     ...extraHeaders,
   });
   res.end(body);
 }
 
-function readBody(req) {
+function readBody(req, maxBytes = MAX_JSON_BODY_BYTES) {
   return new Promise((resolve, reject) => {
     const chunks = [];
-    req.on('data', (c) => chunks.push(c));
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    let total = 0;
+    let tooLarge = false;
+    req.on('data', (c) => {
+      if (tooLarge) return;
+      total += c.length;
+      if (total > maxBytes) {
+        tooLarge = true;
+        const err = new Error('request body too large');
+        err.statusCode = 413;
+        reject(err);
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!tooLarge) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
     req.on('error', reject);
   });
 }
@@ -245,6 +313,9 @@ async function serveStatic(req, res, pathname) {
   res.writeHead(200, {
     'Content-Type': MIME[path.extname(file)] || 'application/octet-stream',
     'Content-Length': body.length,
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "frame-ancestors 'none'",
   });
   res.end(body);
 }
@@ -254,8 +325,21 @@ async function serveStatic(req, res, pathname) {
 // ---------------------------------------------------------------------------
 
 const server = http.createServer(async (req, res) => {
+  if (!isTrustedHost(req)) {
+    sendJson(res, 403, { ok: false, status: 403, error: 'untrusted Host header' });
+    return;
+  }
+
   const url = new URL(req.url, `http://${HOST}:${PORT}`);
   const p = url.pathname;
+
+  if (p.startsWith('/db/')) {
+    const block = checkBridgeBoundary(req, { requireOrigin: p === '/db/file/open' });
+    if (block) {
+      sendJson(res, block.status, { ok: false, status: block.status, error: block.error });
+      return;
+    }
+  }
 
   try {
     // --- bridge & node health ----------------------------------------------
@@ -455,7 +539,8 @@ const server = http.createServer(async (req, res) => {
 
     await serveStatic(req, res, p);
   } catch (err) {
-    sendJson(res, 500, { ok: false, error: err.message });
+    const status = typeof err?.statusCode === 'number' ? err.statusCode : 500;
+    sendJson(res, status, { ok: false, status, error: err.message });
   }
 });
 

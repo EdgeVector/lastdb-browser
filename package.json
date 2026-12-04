@@ -1,11 +1,11 @@
 {
   "name": "lastdb-browser",
   "private": true,
-  "version": "0.2.7",
+  "version": "1.0.0",
   "type": "module",
   "description": "Interactive data browser for a local LastDB node: databases -> schemas -> keys -> records -> fields.",
   "scripts": {
-    "dev": "concurrently -n bridge,vite -c cyan,magenta \"node server.mjs\" \"vite\"",
+    "dev": "concurrently -n bridge,vite -c cyan,magenta \"env LASTDB_BROWSER_ALLOW_DEV_ORIGIN=1 node server.mjs\" \"vite\"",
     "bridge": "node server.mjs",
     "build": "vite build",
     "start": "vite build && node server.mjs"

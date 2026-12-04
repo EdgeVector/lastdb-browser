@@ -1,6 +1,6 @@
 {
   "app_id": "lastdb-browser",
-  "version": "0.2.7",
+  "version": "1.0.0",
   "source": "https://github.com/EdgeVector/lastdb-browser.git",
   "metadata": {
     "display_name": "lastdb-browser",
@@ -42,6 +42,13 @@
         "argv": [
           "./bin/lastdb-browser",
           "--help"
+        ],
+        "timeout_s": 30
+      },
+      {
+        "argv": [
+          "./bin/lastdb-browser",
+          "--version"
         ],
         "timeout_s": 30
       }
