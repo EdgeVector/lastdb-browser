@@ -5,6 +5,8 @@
 # builds the shipped tree; app-preview captures that tree against real local nodes.
 set -euo pipefail
 
+python3 scripts/check-app-versioning.py
+
 echo "== manifest =="
 want_version="$(jq -r .version package.json)"
 jq -e --arg version "$want_version" '
