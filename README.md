@@ -46,9 +46,9 @@ Every node operation goes through `@lastdb/app-sdk` (`connect`, `client.database
 | 4 · Record | `client.read([{ database, schema, key }])` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
 | 5 · Field | none | Reuses the field value and schema metadata already loaded. |
 
-## Files
+## Files & Origin Boundary
 
-A field value that resolves to an existing local path offers *Open*, *Reveal in Finder*, and *Copy path*. Paths come out of the database and are treated as untrusted input: the bridge uses `execFile` with an argument array rather than a shell, and refuses to open executable bundles (Reveal only).
+A field value that resolves to an existing local path offers *Open*, *Reveal in Finder*, and *Copy path*. Paths come out of the database and are treated as untrusted input: the bridge uses `execFile` with an argument array rather than a shell, and refuses to open executable bundles (Reveal only). The local HTTP bridge binds to `127.0.0.1` only and enforces loopback `Host`, same-origin `Origin` / `Sec-Fetch-Site`, and `application/json` `POST` checks on `/db/*` so untrusted web origins cannot query the bridge or trigger file actions.
 
 ## Layout
 
