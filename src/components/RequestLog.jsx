@@ -2,45 +2,58 @@ import React, { useEffect, useState } from 'react';
 import { onRequest } from '../api.js';
 
 /**
- * Every node round-trip the app has made, with its latency and response size.
- *
- * This is here because "hydrate only what I need" is a claim about behaviour,
- * and a claim about behaviour should be checkable rather than promised. Opening
- * a schema should add one line; opening a record should add one more.
+ * Compact status bar & expandable drawer of every node round-trip the app has
+ * made, with latency and response size. Collapsed by default so the data panes
+ * get maximum vertical room while keeping telemetry 1-click accessible.
  */
 export default function RequestLog() {
   const [entries, setEntries] = useState([]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => onRequest((e) => setEntries((prev) => [e, ...prev].slice(0, 200))), []);
 
   const totalBytes = entries.reduce((a, e) => a + (e.bytes || 0), 0);
+  const errorCount = entries.filter((e) => !e.ok).length;
+  const latest = entries[0] ?? null;
 
   return (
     <div className="log" style={open ? undefined : { maxHeight: 'none' }}>
       <div className="log-head" onClick={() => setOpen(!open)}>
-        <span>{open ? '▾' : '▸'} Node requests</span>
-        <span>{entries.length}</span>
-        <span>{fmtBytes(totalBytes)} total</span>
+        <span className="log-title">{open ? '▾' : '▸'} Node requests</span>
+        <span className="log-pill">
+          {entries.length} {entries.length === 1 ? 'call' : 'calls'}
+        </span>
+        {totalBytes > 0 && <span className="log-pill">{fmtBytes(totalBytes)}</span>}
+        {errorCount > 0 && (
+          <span className="log-pill err-pill">
+            {errorCount} {errorCount === 1 ? 'error' : 'errors'}
+          </span>
+        )}
+        {!open && latest && (
+          <span className="mono" style={{ fontSize: 10.5, color: 'var(--fg-faint)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            latest: {latest.label} ({latest.nodeMs != null ? `${latest.nodeMs}ms` : `${latest.clientMs}ms`})
+          </span>
+        )}
         <span style={{ flex: 1 }} />
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setEntries([]);
-          }}
-        >
-          clear
-        </button>
+        {entries.length > 0 && (
+          <button
+            type="button"
+            className="btn-icon"
+            onClick={(e) => {
+              e.stopPropagation();
+              setEntries([]);
+            }}
+          >
+            clear
+          </button>
+        )}
       </div>
       {open && (
         <div className="log-body">
           {entries.length === 0 && <div className="log-line">no requests yet</div>}
           {entries.map((e) => (
             <div key={e.id} className={`log-line${e.ok ? '' : ' bad'}`}>
-              <span className="lbl">
-                {e.fullScan && <span className="tag-scan">[scan] </span>}
-                {e.label}
-              </span>
+              <span className="lbl">{e.label}</span>
               <span className="ms">{e.nodeMs != null ? `${e.nodeMs}ms` : `${e.clientMs}ms`}</span>
               <span className="by">{e.bytes != null ? fmtBytes(e.bytes) : ''}</span>
               <span>{e.error || ''}</span>
