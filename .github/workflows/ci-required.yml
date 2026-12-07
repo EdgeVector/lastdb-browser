@@ -1,5 +1,12 @@
 name: ci-required
 
+# The gate of record for EdgeVector/lastdb-browser. The gate job runs .lastgit/ci.sh.
+# The app-preview job opens the built Browser on real nodes of a released LastDB.
+# Which LastDB (Tom, 2026-12-07): LastDB keeps the app contract and proves it on every
+# build; this app proves itself on a released LastDB, here. The stable release is the
+# gate. The newest nightly runs the same commands as a warning: a failure there does not
+# fail ci-required. This app does not build LastDB and has no scheduled run for LastDB
+# changes. No tests.
 on:
   pull_request:
     branches: [main]
@@ -30,7 +37,14 @@ jobs:
         run: bash .lastgit/ci.sh
 
   app-preview:
-    name: app-preview
+    name: app-preview on LastDB ${{ matrix.lastdb }}
+    strategy:
+      fail-fast: false
+      matrix:
+        lastdb: [stable, nightly]
+    # The stable LastDB is the gate. The nightly is a warning.
+    continue-on-error: ${{ matrix.lastdb == 'nightly' }}
+    # LastDB releases only the Apple silicon build.
     runs-on: macos-15
     timeout-minutes: 15
     steps:
@@ -38,8 +52,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '22'
-      - uses: EdgeVector/.github/lastdb-node@4f80ca8c3d0af6da9403b8a8743d8eaa94de2267
+      - name: Fetch and verify the newest LastDB ${{ matrix.lastdb }}
+        id: lastdb
+        uses: EdgeVector/.github/lastdb-node@4f077922ba4692c03e53a440dffd2ed294f39bf8
         with:
+          channel: ${{ matrix.lastdb }}
           start: 'false'
       - name: Start a fresh org session with a local relay
         run: |
@@ -51,17 +68,33 @@ jobs:
           npm run build
           npx --yes playwright@1.65.2 install chromium
       - name: Capture the actual Browser for manual review
-        run: node scripts/capture-on-node.mjs
+        env:
+          LASTDB_CHANNEL: ${{ matrix.lastdb }}
+          LASTDB_VERSION: ${{ steps.lastdb.outputs.version }}
+          LASTDB_REVISION: ${{ steps.lastdb.outputs.revision }}
+        run: |
+          node scripts/capture-on-node.mjs
+          {
+            echo "## Browser preview on LastDB $LASTDB_CHANNEL"
+            echo
+            echo "App \`$GITHUB_SHA\` on LastDB $LASTDB_CHANNEL \`$LASTDB_VERSION\` (\`$LASTDB_REVISION\`): the built Browser opened on the writer, contributor, reader and owner nodes of a fresh \`lastdb dev up --preset org\` session."
+            echo "The screenshots are in the artifact \`browser-preview-$LASTDB_CHANNEL-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT\`; review them manually."
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Stop nodes and delete the owned session
         if: always()
         run: lastdb dev down --delete > "$RUNNER_TEMP/browser-preview/cleanup.txt" 2>&1
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: browser-preview-${{ github.run_id }}-${{ github.run_attempt }}
+          name: browser-preview-${{ matrix.lastdb }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/browser-preview/
           retention-days: 7
           if-no-files-found: error
+      - name: Warn when the nightly breaks this app
+        if: ${{ failure() && matrix.lastdb == 'nightly' }}
+        shell: bash
+        run: |
+          echo "::warning title=LastDB nightly::LastDB Browser does not pass on the newest LastDB nightly. This does not block. If the stable job passes, report the behavior LastDB Browser relies on to EdgeVector/lastdb, so it joins the app contract."
 
   ci-required:
     name: ci-required
@@ -72,5 +105,6 @@ jobs:
       - name: Every needed job succeeded
         env:
           RESULT: ${{ needs.gate.result }}
+          # The stable leg decides this result; the nightly leg is continue-on-error.
           PREVIEW_RESULT: ${{ needs.app-preview.result }}
         run: test "$RESULT" = success && test "$PREVIEW_RESULT" = success
