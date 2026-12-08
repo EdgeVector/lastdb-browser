@@ -65,6 +65,20 @@ export async function databases() {
 }
 
 /**
+ * Level 1b — folded signed grants, relays, and publisher stream tips for one
+ * database (`POST /v1/x/databases` `grants` + `relays` + `heads`).
+ */
+export async function databaseGrants(databaseId, labelName) {
+  const qs = databaseId ? `?database=${encodeURIComponent(databaseId)}` : '';
+  const payload = await call(
+    `/db/grants${qs}`,
+    undefined,
+    `grants ${short(labelName || databaseId || 'default', 12)}`,
+  );
+  return payload.data ?? null;
+}
+
+/**
  * Level 2 — schemas on one selected database (`POST /v1/x/databases` `schemas`
  * with `include_full: true`, so field types, descriptions, field hashes, and
  * `record_keys` arrive in the same single round-trip).
