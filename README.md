@@ -40,6 +40,7 @@ Every node operation goes through `@lastdb/app-sdk` (`connect`, `client.database
 | Level | SDK call | Notes |
 |---|---|---|
 | 1 · Databases | `client.databases({ action: "list" })` | Databases on the node, with their current `role` and `may` permissions. |
+| 1b · Grant settings | `client.databases({ action: "grants" \| "relays" \| "heads", database })` | Folded signed member grants (`role`, `until_ms`, `period_ms`, `renew_until_ms`), public read (`any`), signed relays, and held stream heads when clicking a database's grant badge or permissions. |
 | 2 · Schemas | `client.databases({ action: "schemas", database, include_full: true })` + batched `client.read` (`keys_only: true, limit: 1`) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
 | 3 · Keys (browse) | `client.read([{ database, schema, keys_only: true, limit, cursor }])` | Cursor-paged primary key identities; reads no field values. |
 | 3 · Keys (lookup) | `client.read([{ database, schema, key \| range, via? }])` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |

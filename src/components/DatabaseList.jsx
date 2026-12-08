@@ -1,7 +1,7 @@
 import React from 'react';
 import { short } from '../api.js';
 
-const PERMISSIONS = [
+export const PERMISSIONS = [
   ['read', 'Read records', 'Read'],
   ['write', 'Write records', 'Write'],
   ['propose', 'Submit proposals', 'Propose'],
@@ -11,12 +11,24 @@ const PERMISSIONS = [
   ['cleanup', 'Clean up', 'Cleanup'],
 ];
 
-function Permissions({ may }) {
+function Permissions({ may, onInspect }) {
   if (!may || typeof may !== 'object') {
     return <div className="row-sub">Permissions unavailable</div>;
   }
   return (
-    <div className="row-permissions" aria-label="Node permissions">
+    <div
+      className={`row-permissions${onInspect ? ' clickable' : ''}`}
+      aria-label="Node permissions"
+      onClick={
+        onInspect
+          ? (e) => {
+              e.stopPropagation();
+              onInspect();
+            }
+          : undefined
+      }
+      title={onInspect ? 'Click to inspect database grant settings' : undefined}
+    >
       {PERMISSIONS.map(([key, fullLabel, shortLabel]) => {
         const allowed = may[key];
         const state =
@@ -29,7 +41,11 @@ function Permissions({ may }) {
               allowed === true ? 'allowed' : allowed === false ? 'denied' : 'unknown'
             }`}
             aria-label={`${fullLabel}: ${state}`}
-            title={`${fullLabel}: ${state}`}
+            title={
+              onInspect
+                ? `${fullLabel}: ${state} — click to inspect grant settings`
+                : `${fullLabel}: ${state}`
+            }
           >
             <span aria-hidden="true">{icon}</span>
             <span>{shortLabel}</span>
@@ -44,17 +60,21 @@ function Permissions({ may }) {
  * Level 1 — databases registered on the node.
  *
  * Every row shows the grants and current admission permissions returned by
- * `POST /v1/x/databases` (`list`). Can collapse into a slim rail once a
- * database is selected to give more horizontal room to deeper panes.
+ * `POST /v1/x/databases` (`list`). Clicking the `Grant: <role>` badge or any
+ * permission chip opens the Grant Settings inspector (`grants` + `relays` +
+ * `heads`). Can collapse into a slim rail once a database is selected to give
+ * more horizontal room to deeper panes.
  */
 export default function DatabaseList({
   databases,
   loading,
   error,
   selected,
+  grantsDbId,
   collapsed,
   onToggleCollapse,
   onSelect,
+  onInspectGrants,
   onRefresh,
 }) {
   const list = databases ?? [];
@@ -126,30 +146,46 @@ export default function DatabaseList({
         )}
         {list.map((db) => {
           const isSel = selected?.id === db.id;
+          const isGrantsOpen = grantsDbId === db.id;
+          const inspect = onInspectGrants ? () => onInspectGrants(db) : null;
           return (
-            <button
+            <div
               key={db.id}
-              type="button"
+              role="button"
+              tabIndex={0}
               className={`row${isSel ? ' sel' : ''}`}
               onClick={() => onSelect(db)}
+              onKeyDown={(e) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onSelect(db);
+                }
+              }}
             >
               <div className="row-main">
                 <span className="row-name" title={db.id}>
                   {db.name || short(db.id, 8)}
                 </span>
-                {db.role && (
-                  <span className="badge hr" aria-label={`Node grant: ${db.role}`}>
-                    Grant: {db.role}
-                  </span>
-                )}
+                <button
+                  type="button"
+                  className={`badge hr badge-btn${isGrantsOpen ? ' active' : ''}`}
+                  aria-label={db.role ? `Node grant: ${db.role}` : 'Inspect grant settings'}
+                  title="Inspect grant settings for this database"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (inspect) inspect();
+                  }}
+                >
+                  {db.role ? `Grant: ${db.role}` : 'Grants'} ▸
+                </button>
               </div>
               <div className="row-sub">
                 {db.default && <span className="badge">default</span>}
                 {db.state && <span>{db.state}</span>}
                 {db.id && <span className="mono">· {short(db.id, 6)}</span>}
               </div>
-              <Permissions may={db.may} />
-            </button>
+              <Permissions may={db.may} onInspect={inspect} />
+            </div>
           );
         })}
       </div>

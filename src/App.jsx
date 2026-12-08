@@ -8,6 +8,7 @@ import KeyList from './components/KeyList.jsx';
 import RecordPane from './components/RecordPane.jsx';
 import FieldPane from './components/FieldPane.jsx';
 import RequestLog from './components/RequestLog.jsx';
+import GrantSettingsModal from './components/GrantSettingsModal.jsx';
 
 /**
  * Format a socket path so its tail (`apps.sock` / `folddb.sock` + parent dir)
@@ -41,6 +42,7 @@ export default function App() {
 
   const [key, setKey] = useState(null);
   const [field, setField] = useState(null);
+  const [grantsDbId, setGrantsDbId] = useState(null);
   const [status, setStatus] = useState(null);
   const columnsRef = useRef(null);
 
@@ -140,6 +142,9 @@ export default function App() {
   const recordData = recordResult.data ?? null;
   const fieldValues = recordData?.record ?? {};
   const statusTone = status == null ? 'unknown' : status.ok ? 'up' : 'down';
+  const grantsDatabase = grantsDbId
+    ? databases.find((d) => d.id === grantsDbId) ?? (database?.id === grantsDbId ? database : null)
+    : null;
 
   return (
     <div className="app">
@@ -172,6 +177,16 @@ export default function App() {
           >
             {database ? database.name || short(database.id, 8) : 'databases'}
           </button>
+          {database && (
+            <button
+              type="button"
+              className={`badge hr badge-btn${grantsDbId === database.id ? ' active' : ''}`}
+              onClick={() => setGrantsDbId(database.id)}
+              title={`Inspect grant settings for ${database.name || database.id}`}
+            >
+              {database.role ? `Grant: ${database.role}` : 'Grants'} ▸
+            </button>
+          )}
           {database && (
             <>
               <span className="crumb-sep">›</span>
@@ -227,9 +242,11 @@ export default function App() {
           loading={dbState.loading}
           error={dbState.error}
           selected={database}
+          grantsDbId={grantsDbId}
           collapsed={dbCollapsed}
           onToggleCollapse={() => setDbCollapsed((c) => !c)}
           onSelect={selectDatabase}
+          onInspectGrants={(db) => setGrantsDbId(db.id)}
           onRefresh={loadDatabases}
         />
         <SchemaList
@@ -271,6 +288,17 @@ export default function App() {
       </div>
 
       <RequestLog />
+
+      {grantsDatabase && (
+        <GrantSettingsModal
+          databases={databases}
+          database={grantsDatabase}
+          activeDatabaseId={database?.id ?? null}
+          onSelectInspectDb={(db) => setGrantsDbId(db.id)}
+          onBrowseDatabase={selectDatabase}
+          onClose={() => setGrantsDbId(null)}
+        />
+      )}
     </div>
   );
 }

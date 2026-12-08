@@ -391,6 +391,75 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // --- Level 1b: signed grants, relays & stream heads for one database ---
+    if (p === '/db/grants' && req.method === 'GET') {
+      const database = url.searchParams.get('database');
+      const db = database && database.trim() ? database.trim() : undefined;
+      const selector = db ? { database: db } : {};
+      const started = Date.now();
+      try {
+        const client = await getClient();
+        const [grantsRes, relaysRes, headsRes] = await Promise.allSettled([
+          client.databases({ action: 'grants', ...selector }),
+          client.databases({ action: 'relays', ...selector }),
+          client.databases({ action: 'heads', ...selector }),
+        ]);
+
+        if (grantsRes.status === 'rejected') {
+          const err = grantsRes.reason;
+          maybeResetClient(err);
+          if (err instanceof AppApiError && err.code === 'no_cloud_account') {
+            const data = {
+              cloud_connected: false,
+              cloud_note: formatError(err),
+              grants: null,
+              relays: null,
+              heads: null,
+            };
+            const ms = Date.now() - started;
+            const bytes = Buffer.byteLength(JSON.stringify(data));
+            sendJson(res, 200, {
+              ok: true,
+              status: 200,
+              ms,
+              bytes,
+              database: db ?? null,
+              data,
+            });
+            return;
+          }
+          throw err;
+        }
+
+        const data = {
+          cloud_connected: true,
+          grants: grantsRes.value,
+          relays: relaysRes.status === 'fulfilled' ? relaysRes.value : null,
+          heads: headsRes.status === 'fulfilled' ? headsRes.value : null,
+        };
+        const ms = Date.now() - started;
+        const bytes = Buffer.byteLength(JSON.stringify(data));
+        sendJson(res, 200, {
+          ok: true,
+          status: 200,
+          ms,
+          bytes,
+          database: db ?? null,
+          data,
+        });
+      } catch (err) {
+        maybeResetClient(err);
+        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        sendJson(res, 200, {
+          ok: false,
+          status,
+          ms: Date.now() - started,
+          error: formatError(err),
+        });
+      }
+      return;
+    }
+
     // --- Level 2: schemas on one database ----------------------------------
     if (p === '/db/schemas' && req.method === 'GET') {
       const database = url.searchParams.get('database');

@@ -1,7 +1,7 @@
 {
   "name": "lastdb-browser",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "Interactive data browser for a local LastDB node: databases -> schemas -> keys -> records -> fields.",
   "scripts": {
