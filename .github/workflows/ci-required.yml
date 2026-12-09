@@ -1,6 +1,6 @@
 name: ci-required
 
-# The gate of record for EdgeVector/lastdb-browser. The gate job runs .lastgit/ci.sh.
+# The gate of record for EdgeVector/lastdb-browser. The gate job runs scripts/ci.sh.
 # The app-preview job opens the built Browser on real nodes of a released LastDB.
 # Which LastDB (Tom, 2026-12-07): LastDB keeps the app contract and proves it on every
 # build; this app proves itself on a released LastDB, here. The stable release is the
@@ -33,10 +33,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
-      - name: Merge gate (.lastgit/ci.sh)
+      - name: Merge gate (scripts/ci.sh)
         env:
           NO_COLOR: "1"
-        run: bash .lastgit/ci.sh
+        run: bash scripts/ci.sh
 
   app-preview:
     name: app-preview on LastDB ${{ matrix.lastdb }}
