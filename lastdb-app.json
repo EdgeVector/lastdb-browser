@@ -1,6 +1,16 @@
 {
   "app_id": "lastdb-browser",
-  "version": "1.1.1",
+  "version": "1.1.2",
+  "skills": {
+    "lastdb-browser-inspect-records": {
+      "path": "skills/lastdb-browser-inspect-records/SKILL.md",
+      "description": "Use LastDB Browser to verify which database owns records, inspect keyed data and fields, and see their revision or file metadata."
+    },
+    "lastdb-browser-check-sharing": {
+      "path": "skills/lastdb-browser-check-sharing/SKILL.md",
+      "description": "Inspect a LastDB database's share role, permissions, member grants, relays, and stream heads in LastDB Browser."
+    }
+  },
   "source": "https://github.com/EdgeVector/lastdb-browser.git",
   "audience": "public",
   "metadata": {
