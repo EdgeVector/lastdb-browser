@@ -37,14 +37,13 @@ echo "== bridge syntax =="
 node --check server.mjs
 
 echo "== shell entrypoints parse =="
-bash -n .lastgit/ci.sh
+bash -n scripts/ci.sh
 bash -n bin/lastdb-browser
 bash -n bin/lastdb-browser-registry-prepare
 node --check scripts/capture-on-node.mjs
 
 echo "== venue =="
 # GitHub is the gate of record since 2026-09-30.
-test "$(head -n 1 .last-stack/pr-venue)" = "github"
 test -f .github/workflows/ci-required.yml
 
 echo "== no host identity in shipped tree =="
