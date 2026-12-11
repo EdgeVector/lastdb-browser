@@ -65,7 +65,7 @@ for (const name of ['writer', 'contributor', 'reader', 'owner']) {
   const env = { ...process.env, LASTDB_BROWSER_PORT: '7666', PORT: '7666' };
   // Capture direct launch with LASTDB_HOME without touching the runner's default home.
   // Other launches obtain their selected app socket only from lastdb dev exec.
-  for (const key of ['LASTDB_SOCKET', 'LASTDB_SOCKET_PATH', 'FOLDDB_SOCKET_PATH', 'LASTDB_APP']) delete env[key];
+  for (const key of ['LASTDB_SOCKET', 'LASTDB_SOCKET_PATH', 'LASTDB_APP']) delete env[key];
   const direct = name === 'owner';
   if (direct) env.LASTDB_HOME = node.home;
   const command = direct ? './bin/lastdb-browser' : 'lastdb';
