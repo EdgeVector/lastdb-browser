@@ -34,7 +34,7 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 | Variable | Default | Meaning |
 |---|---|---|
 | `LASTDB_SOCKET_PATH` | set by the app launcher | App socket. It takes precedence over an explicit owner socket so launched record reads retain their app context. |
-| `LASTDB_SOCKET` | `$LASTDB_HOME/folddb.sock`, or `~/.lastdb/folddb.sock` | Explicit node socket when running the bridge directly. |
+| `LASTDB_SOCKET` | `$LASTDB_HOME/owner.sock`, or `~/.lastdb/owner.sock`; falls back to `folddb.sock` when only that exists (older nodes) | Explicit node socket when running the bridge directly. |
 | `LASTDB_HOME` | `~/.lastdb` | Node home used for the direct-launch socket fallback. |
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |

@@ -11,7 +11,7 @@ import RequestLog from './components/RequestLog.jsx';
 import GrantSettingsModal from './components/GrantSettingsModal.jsx';
 
 /**
- * Format a socket path so its tail (`apps.sock` / `folddb.sock` + parent dir)
+ * Format a socket path so its tail (`apps.sock` / `owner.sock` + parent dir)
  * stays visible even in compact viewports, while `title` carries the full path.
  */
 function formatSocketLabel(sock) {
