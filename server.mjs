@@ -13,11 +13,10 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
-  APP_API_READS_PER_REQUEST,
   AppApiError,
-  LastDbError,
   TransportError,
   connect,
+  resolveSocketPath as resolveNodeSocketPath,
 } from '@lastdb/app-sdk';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -34,19 +33,13 @@ function expandHome(raw) {
   return raw;
 }
 
+// The launcher's app socket (LASTDB_SOCKET_PATH) wins, so launched reads keep
+// their app context; then an explicit LASTDB_SOCKET; then the SDK rule (the
+// owner socket in LASTDB_HOME, else ~/.lastdb).
 function resolveSocketPath() {
-  const appSocket = process.env.LASTDB_SOCKET_PATH?.trim();
-  if (appSocket) return expandHome(appSocket);
-  const explicitSocket =
-    process.env.LASTDB_SOCKET?.trim() || process.env.FOLDDB_SOCKET_PATH?.trim();
-  if (explicitSocket) return expandHome(explicitSocket);
-  const homeRaw = process.env.LASTDB_HOME?.trim();
-  const home = homeRaw ? expandHome(homeRaw) : path.join(os.homedir(), '.lastdb');
-  const ownerSocket = path.join(home, 'owner.sock');
-  // Fallback for older nodes that still serve only the retired folddb.sock.
-  const legacySocket = path.join(home, 'folddb.sock');
-  if (!fs.existsSync(ownerSocket) && fs.existsSync(legacySocket)) return legacySocket;
-  return ownerSocket;
+  const explicitSocket = process.env.LASTDB_SOCKET?.trim();
+  if (explicitSocket && !process.env.LASTDB_SOCKET_PATH?.trim()) return expandHome(explicitSocket);
+  return resolveNodeSocketPath();
 }
 
 const SOCKET = resolveSocketPath();
@@ -62,14 +55,13 @@ const DIST = path.join(__dirname, 'dist');
 let cachedClient = null;
 let cachedSocket = null;
 
-async function getClient() {
+function getClient() {
   const socketPath = resolveSocketPath();
   if (cachedClient && cachedSocket === socketPath) return cachedClient;
-  const client = await connect({
+  const client = connect({
     appId: CLIENT_ID,
     socketPath,
     timeoutMs: 60_000,
-    requireApiVersion: 0,
   });
   cachedClient = client;
   cachedSocket = socketPath;
@@ -77,7 +69,7 @@ async function getClient() {
 }
 
 function maybeResetClient(err) {
-  if (err instanceof TransportError && err.kind === 'connect') {
+  if (err instanceof TransportError) {
     cachedClient = null;
     cachedSocket = null;
   }
@@ -355,8 +347,8 @@ const server = http.createServer(async (req, res) => {
       if (socketExists) {
         const started = Date.now();
         try {
-          const client = await getClient();
-          await client.databases({ action: 'list' });
+          const client = getClient();
+          await client.databasesListAction({ action: 'list' });
           nodeOk = true;
           nodeMs = Date.now() - started;
         } catch (err) {
@@ -377,14 +369,14 @@ const server = http.createServer(async (req, res) => {
     if (p === '/db/databases' && req.method === 'GET') {
       const started = Date.now();
       try {
-        const client = await getClient();
-        const data = await client.databases({ action: 'list' });
+        const client = getClient();
+        const data = await client.databasesListAction({ action: 'list' });
         const ms = Date.now() - started;
         const bytes = Buffer.byteLength(JSON.stringify(data));
         sendJson(res, 200, { ok: true, status: 200, ms, bytes, data });
       } catch (err) {
         maybeResetClient(err);
-        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        const status = err instanceof AppApiError ? err.status : 503;
         sendJson(res, 200, {
           ok: false,
           status,
@@ -402,11 +394,11 @@ const server = http.createServer(async (req, res) => {
       const selector = db ? { database: db } : {};
       const started = Date.now();
       try {
-        const client = await getClient();
+        const client = getClient();
         const [grantsRes, relaysRes, headsRes] = await Promise.allSettled([
-          client.databases({ action: 'grants', ...selector }),
-          client.databases({ action: 'relays', ...selector }),
-          client.databases({ action: 'heads', ...selector }),
+          client.databasesGrantsAction({ action: 'grants', ...selector }),
+          client.databasesRelaysAction({ action: 'relays', ...selector }),
+          client.databasesHeadsAction({ action: 'heads', ...selector }),
         ]);
 
         if (grantsRes.status === 'rejected') {
@@ -453,7 +445,7 @@ const server = http.createServer(async (req, res) => {
         });
       } catch (err) {
         maybeResetClient(err);
-        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        const status = err instanceof AppApiError ? err.status : 503;
         sendJson(res, 200, {
           ok: false,
           status,
@@ -470,27 +462,26 @@ const server = http.createServer(async (req, res) => {
       const db = database && database.trim() ? database.trim() : undefined;
       const started = Date.now();
       try {
-        const client = await getClient();
+        const client = getClient();
         const reqBody = { action: 'schemas', include_full: true };
         if (db) reqBody.database = db;
-        const reply = await client.databases(reqBody);
+        const reply = await client.databasesSchemasAction(reqBody);
         const rawSchemas = Array.isArray(reply.schemas) ? reply.schemas : [];
 
-        // Probe 1 key per schema in `APP_API_READS_PER_REQUEST` (64) batches via
-        // `client.read` so registered schemas with zero keys are marked
-        // `has_data: false` in O(1) per schema without counting records.
+        // Probe 1 key per schema in one `client.read` (the SDK splits the list
+        // at the per-request limit) so registered schemas with zero keys are
+        // marked `has_data: false` in O(1) per schema without counting records.
         const schemas = rawSchemas.map((s) => ({ ...s }));
-        for (let i = 0; i < schemas.length; i += APP_API_READS_PER_REQUEST) {
-          const slice = schemas.slice(i, i + APP_API_READS_PER_REQUEST);
-          const probeResults = await client.read(
-            slice.map((s) => ({
+        if (schemas.length > 0) {
+          const { results: probeResults } = await client.read({
+            reads: schemas.map((s) => ({
               ...(db ? { database: db } : {}),
               schema: s.name,
               keys_only: true,
               limit: 1,
             })),
-          );
-          slice.forEach((s, idx) => {
+          });
+          schemas.forEach((s, idx) => {
             const item = probeResults[idx];
             if (item && 'keys' in item && Array.isArray(item.keys)) {
               s.has_data = item.keys.length > 0;
@@ -511,7 +502,7 @@ const server = http.createServer(async (req, res) => {
         });
       } catch (err) {
         maybeResetClient(err);
-        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        const status = err instanceof AppApiError ? err.status : 503;
         sendJson(res, 200, {
           ok: false,
           status,
@@ -541,8 +532,10 @@ const server = http.createServer(async (req, res) => {
       }
       const started = Date.now();
       try {
-        const client = await getClient();
-        const [first] = await client.read([item]);
+        const client = getClient();
+        const {
+          results: [first],
+        } = await client.read({ reads: [item] });
         const ms = Date.now() - started;
         const bytes = Buffer.byteLength(JSON.stringify(first ?? null));
         if (!first) {
@@ -574,7 +567,7 @@ const server = http.createServer(async (req, res) => {
         });
       } catch (err) {
         maybeResetClient(err);
-        const status = err instanceof LastDbError && err.status ? err.status : 503;
+        const status = err instanceof AppApiError ? err.status : 503;
         sendJson(res, 200, {
           ok: false,
           status,
