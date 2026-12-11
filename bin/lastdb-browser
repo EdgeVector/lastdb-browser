@@ -26,7 +26,8 @@ case "${1:-}" in
     echo "usage: lastdb-browser [--no-open] [--version] [--help]"
     echo "  LASTDB_BROWSER_PORT  listen port (default 7666)"
     echo "  LASTDB_SOCKET_PATH   managed app socket (set by lastdb app run)"
-    echo "  LASTDB_SOCKET        explicit node socket (default LASTDB_HOME/folddb.sock or ~/.lastdb/folddb.sock)"
+    echo "  LASTDB_SOCKET        explicit node socket (default LASTDB_HOME/owner.sock or ~/.lastdb/owner.sock)"
+    echo "                       (falls back to folddb.sock on older nodes)"
     echo "  LASTDB_HOME          node home for direct socket fallback (default ~/.lastdb)"
     exit 0
     ;;
@@ -46,11 +47,16 @@ esac
 PORT="${LASTDB_BROWSER_PORT:-${PORT:-7666}}"
 export PORT
 NODE_HOME="${LASTDB_HOME:-$HOME/.lastdb}"
-export LASTDB_SOCKET="${LASTDB_SOCKET_PATH:-${LASTDB_SOCKET:-$NODE_HOME/folddb.sock}}"
+DEFAULT_SOCKET="$NODE_HOME/owner.sock"
+# Fallback for older nodes that still serve only the retired folddb.sock.
+if [ ! -e "$DEFAULT_SOCKET" ] && [ -e "$NODE_HOME/folddb.sock" ]; then
+  DEFAULT_SOCKET="$NODE_HOME/folddb.sock"
+fi
+export LASTDB_SOCKET="${LASTDB_SOCKET_PATH:-${LASTDB_SOCKET:-$DEFAULT_SOCKET}}"
 
 if [ ! -S "$LASTDB_SOCKET" ]; then
   echo "lastdb-browser: no LastDB socket at $LASTDB_SOCKET" >&2
-  echo "  Is the node running? Override with LASTDB_SOCKET=/path/to/folddb.sock" >&2
+  echo "  Is the node running? Override with LASTDB_SOCKET=/path/to/owner.sock" >&2
   exit 1
 fi
 

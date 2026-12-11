@@ -42,7 +42,11 @@ function resolveSocketPath() {
   if (explicitSocket) return expandHome(explicitSocket);
   const homeRaw = process.env.LASTDB_HOME?.trim();
   const home = homeRaw ? expandHome(homeRaw) : path.join(os.homedir(), '.lastdb');
-  return path.join(home, 'folddb.sock');
+  const ownerSocket = path.join(home, 'owner.sock');
+  // Fallback for older nodes that still serve only the retired folddb.sock.
+  const legacySocket = path.join(home, 'folddb.sock');
+  if (!fs.existsSync(ownerSocket) && fs.existsSync(legacySocket)) return legacySocket;
+  return ownerSocket;
 }
 
 const SOCKET = resolveSocketPath();
