@@ -34,23 +34,23 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 | Variable | Default | Meaning |
 |---|---|---|
 | `LASTDB_SOCKET_PATH` | set by the app launcher | App socket. It takes precedence over an explicit owner socket so launched record reads retain their app context. |
-| `LASTDB_SOCKET` | `$LASTDB_HOME/owner.sock`, or `~/.lastdb/owner.sock`; falls back to `folddb.sock` when only that exists (older nodes) | Explicit node socket when running the bridge directly. |
+| `LASTDB_SOCKET` | `$LASTDB_HOME/owner.sock`, or `~/.lastdb/owner.sock` | Explicit node socket when running the bridge directly. |
 | `LASTDB_HOME` | `~/.lastdb` | Node home used for the direct-launch socket fallback. |
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |
 
 ## SDK calls
 
-Every node operation goes through `@lastdb/app-sdk` (`connect`, `client.databases`, and `client.read`), with no path to `client.write`:
+Every node operation goes through `@lastdb/app-sdk` 1.x (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 2:
 
 | Level | SDK call | Notes |
 |---|---|---|
-| 1 · Databases | `client.databases({ action: "list" })` | Databases on the node, with their current `role` and `may` permissions. |
-| 1b · Grant settings | `client.databases({ action: "grants" \| "relays" \| "heads", database })` | Folded signed member grants (`role`, `until_ms`, `period_ms`, `renew_until_ms`), public read (`any`), signed relays, and held stream heads when clicking a database's grant badge or permissions. |
-| 2 · Schemas | `client.databases({ action: "schemas", database, include_full: true })` + batched `client.read` (`keys_only: true, limit: 1`) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
-| 3 · Keys (browse) | `client.read([{ database, schema, keys_only: true, limit, cursor }])` | Cursor-paged primary key identities; reads no field values. |
-| 3 · Keys (lookup) | `client.read([{ database, schema, key \| range, via? }])` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
-| 4 · Record | `client.read([{ database, schema, key }])` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
+| 1 · Databases | `client.databasesListAction({ action: "list" })` | Databases on the node, with their current `role` and `may` permissions. |
+| 1b · Grant settings | `client.databasesGrantsAction` / `databasesRelaysAction` / `databasesHeadsAction({ action, database })` | Folded signed member grants (`role`, `until_ms`, `period_ms`, `renew_until_ms`), public read (`any`), signed relays, and held stream heads when clicking a database's grant badge or permissions. |
+| 2 · Schemas | `client.databasesSchemasAction({ action: "schemas", database, include_full: true })` + one `client.read({ reads })` (`keys_only: true, limit: 1` per schema; the SDK splits the list) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
+| 3 · Keys (browse) | `client.read({ reads: [{ database, schema, keys_only: true, limit, cursor }] })` | Cursor-paged primary key identities; reads no field values. |
+| 3 · Keys (lookup) | `client.read({ reads: [{ database, schema, key \| range, via? }] })` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
+| 4 · Record | `client.read({ reads: [{ database, schema, key }] })` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
 | 5 · Field | none | Reuses the field value and schema metadata already loaded. |
 
 ## Files & Origin Boundary
