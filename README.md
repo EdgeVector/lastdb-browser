@@ -41,7 +41,7 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 ## SDK calls
 
-Every node operation goes through `@lastdb/app-sdk` 2.0.0 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 2:
+Every node operation goes through `@lastdb/app-sdk` 2.0.3 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 2:
 
 | Level | SDK call | Notes |
 |---|---|---|
