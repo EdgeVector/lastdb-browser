@@ -22,4 +22,4 @@ Breaking a supported launcher command, flag, environment variable, or read-only 
 
 ## Version sources and release evidence
 
-`lastdb-app.json`, `package.json`, and both root package entries in `package-lock.json` declare the app release version; runtime `lastdb-browser --version` reads `package.json`. `scripts/check-app-versioning.py` verifies source alignment in the required CI gate, while the required `app-preview` job installs and captures the built app across `writer`, `contributor`, `reader`, and direct `owner` nodes on an isolated local-relay session.
+`lastdb-app.json`, `package.json`, and both root package entries in `package-lock.json` declare the app release version; runtime `lastdb-browser --version` reads `package.json`. `scripts/check-app-versioning.py` verifies source alignment in the required CI gate, while the `app-preview` job installs and captures the built app across `writer`, `contributor`, `reader`, and direct `owner` nodes on an isolated local-relay session. Stable lane advisory until a stable LastDB with app API 2 ships; re-require it after that release.

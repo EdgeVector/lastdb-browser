@@ -41,7 +41,7 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 ## SDK calls
 
-Every node operation goes through `@lastdb/app-sdk` 1.x (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 2:
+Every node operation goes through `@lastdb/app-sdk` 2.0.0 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 2:
 
 | Level | SDK call | Notes |
 |---|---|---|
@@ -66,7 +66,7 @@ src/useAsync.js    load-on-open with a stale-response guard
 src/components/    DatabaseList · SchemaList · KeyList · RecordPane · FieldPane · RequestLog
 ```
 
-This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The required `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release (the gate) and on the newest nightly (a warning that does not block). It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
+This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 2 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
 
 ## Contributing
 

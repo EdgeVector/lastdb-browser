@@ -3,9 +3,10 @@ name: ci-required
 # The gate of record for EdgeVector/lastdb-browser. The gate job runs scripts/ci.sh.
 # The app-preview job opens the built Browser on real nodes of a released LastDB.
 # Which LastDB (Tom, 2026-12-07): LastDB keeps the app contract and proves it on every
-# build; this app proves itself on a released LastDB, here. The stable release is the
-# gate. The newest nightly runs the same commands as a warning: a failure there does not
-# fail ci-required. This app does not build LastDB and has no scheduled run for LastDB
+# build; this app proves itself on a released LastDB, here. Stable lane advisory until a
+# stable LastDB with app API 2 ships; re-require it after that release. The newest
+# nightly runs the same commands as a warning. A failure on either lane does not fail
+# ci-required. This app does not build LastDB and has no scheduled run for LastDB
 # changes. No tests.
 on:
   pull_request:
@@ -50,8 +51,9 @@ jobs:
       fail-fast: false
       matrix:
         lastdb: [stable, nightly]
-    # The stable LastDB is the gate. The nightly is a warning.
-    continue-on-error: ${{ matrix.lastdb == 'nightly' }}
+    # Stable lane advisory until a stable LastDB with app API 2 ships; re-require it after that release.
+    # Nightly stays a warning and does not fail ci-required.
+    continue-on-error: ${{ matrix.lastdb == 'stable' || matrix.lastdb == 'nightly' }}
     # LastDB releases only the Apple silicon build.
     runs-on: macos-15
     timeout-minutes: 15
@@ -100,6 +102,11 @@ jobs:
           path: ${{ runner.temp }}/browser-preview/
           retention-days: 7
           if-no-files-found: error
+      - name: Warn when the stable lane cannot run app API 2
+        if: ${{ failure() && matrix.lastdb == 'stable' }}
+        shell: bash
+        run: |
+          echo "::warning title=LastDB stable::Stable lane advisory until a stable LastDB with app API 2 ships; re-require it after that release."
       - name: Warn when the nightly breaks this app
         if: ${{ failure() && matrix.lastdb == 'nightly' }}
         shell: bash
@@ -115,6 +122,7 @@ jobs:
       - name: Every needed job succeeded
         env:
           RESULT: ${{ needs.gate.result }}
-          # The stable leg decides this result; the nightly leg is continue-on-error.
+          # Both lanes are continue-on-error. Stable lane advisory until a stable LastDB
+          # with app API 2 ships; re-require it after that release.
           PREVIEW_RESULT: ${{ needs.app-preview.result }}
         run: test "$RESULT" = success && test "$PREVIEW_RESULT" = success
