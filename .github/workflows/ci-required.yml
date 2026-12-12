@@ -33,6 +33,8 @@ jobs:
           persist-credentials: false
       - name: App CI rules (warnings until the findings are fixed)
         uses: EdgeVector/.github/app-ci-rules@a8f003dbf8c78e56dfa5801ea0435be74965c5dc
+        with:
+          fail-on-findings: "true"
       - name: Check that CI points down the layers
         uses: EdgeVector/.github/repo-layer-check@a8f003dbf8c78e56dfa5801ea0435be74965c5dc
         with:
