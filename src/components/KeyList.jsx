@@ -7,8 +7,8 @@ const PAGE_SIZES = [25, 50, 100, 250];
 /**
  * Level 3 — keys in the selected schema on the selected database.
  *
- *  · BROWSE pages primary keys via `POST /v1/read` (`keys_only: true`).
- *  · KEYED LOOKUP queries one key or range via `POST /v1/read` (`ReadByKey` /
+ *  · BROWSE pages primary keys via `POST /app/read` (`keys_only: true`).
+ *  · KEYED LOOKUP queries one key or range via `POST /app/read` (`ReadByKey` /
  *    `ReadByRange`), using either the primary key or a named alternate key.
  */
 export default function KeyList({ database, schema, selectedKey, onSelect }) {

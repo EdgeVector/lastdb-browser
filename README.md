@@ -41,7 +41,7 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 ## SDK calls
 
-Every node operation goes through `@lastdb/app-sdk` 3.0.0 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 3, and the bridge checks the node's `GET /v1/version` once and refuses a node that serves another app API version:
+Every node operation goes through `@lastdb/app-sdk` 5.1.0 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 3, and the bridge checks the node's `GET /app/version` once and refuses a node that serves another app API version:
 
 | Level | SDK call | Notes |
 |---|---|---|
@@ -60,13 +60,13 @@ A field value that resolves to an existing local path offers *Open*, *Reveal in 
 ## Layout
 
 ```
-server.mjs         read-only HTTP-to-socket bridge (/v1/x/databases + /v1/read + safe file stat/open)
+server.mjs         read-only HTTP-to-socket bridge (/app/x/databases + /app/read + safe file stat/open)
 src/api.js         one function per drill-down step; the hydration policy lives here
 src/useAsync.js    load-on-open with a stale-response guard
 src/components/    DatabaseList · SchemaList · KeyList · RecordPane · FieldPane · RequestLog
 ```
 
-This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 3 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
+This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 5 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
 
 ## Contributing
 
