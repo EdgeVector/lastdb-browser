@@ -73,9 +73,11 @@ jobs:
           channel: ${{ matrix.lastdb }}
           start: 'false'
       - name: Start a fresh org session with a local relay
+        env:
+          PEOPLE_CHANNEL: ${{ matrix.lastdb == 'nightly' && 'next' || 'stable' }}
         run: |
           mkdir -p "$RUNNER_TEMP/browser-preview"
-          lastdb dev up --preset org --json > "$RUNNER_TEMP/browser-preview/session.json" 2> "$RUNNER_TEMP/browser-preview/session.err"
+          lastdb dev up --preset org --channel "$PEOPLE_CHANNEL" --json > "$RUNNER_TEMP/browser-preview/session.json" 2> "$RUNNER_TEMP/browser-preview/session.err"
       - name: Build the shipped UI and install Chromium for screenshots
         run: |
           npm ci
