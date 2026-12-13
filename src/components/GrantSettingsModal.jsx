@@ -218,9 +218,9 @@ export default function GrantSettingsModal({
           <div className="section" style={{ borderTop: 'none' }}>
             <div className="section-head">
               <h3>Signed Sharing Grants</h3>
-              {grants?.writerSeq != null && (
+              {grants?.writer_seq != null && (
                 <span className="mono" style={{ fontSize: 10.5, color: 'var(--fg-dim)' }}>
-                  writer seq #{grants.writerSeq}
+                  writer seq #{grants.writer_seq}
                 </span>
               )}
             </div>
@@ -271,14 +271,14 @@ export default function GrantSettingsModal({
                         ? 'Loading…'
                         : `${members.length} active ${members.length === 1 ? 'member' : 'members'}`}
                     </div>
-                    {grants?.entryHash ? (
+                    {grants?.entry_hash ? (
                       <div
                         className="note mono"
                         style={{ marginTop: 5, display: 'flex', alignItems: 'center', gap: 6 }}
-                        title={`Latest grant entry hash: ${grants.entryHash}`}
+                        title={`Latest grant entry hash: ${grants.entry_hash}`}
                       >
-                        <span>entry {short(grants.entryHash, 8)}</span>
-                        <CopyButton text={grants.entryHash} label="Copy" />
+                        <span>entry {short(grants.entry_hash, 8)}</span>
+                        <CopyButton text={grants.entry_hash} label="Copy" />
                       </div>
                     ) : (
                       <div className="note" style={{ marginTop: 5 }}>
@@ -306,10 +306,10 @@ export default function GrantSettingsModal({
                         typeof m.renew_until_ms === 'number' && m.renew_until_ms > nowMs;
 
                       return (
-                        <div key={m.nodeKey} className="grant-member-card">
+                        <div key={m.node_key} className="grant-member-card">
                           <div className="grant-member-head">
-                            <span className="mono grant-member-key" title={m.nodeKey}>
-                              {short(m.nodeKey, 12)}
+                            <span className="mono grant-member-key" title={m.node_key}>
+                              {short(m.node_key, 12)}
                             </span>
                             <span className={roleBadgeClass(m.role)}>Role: {m.role}</span>
                             {isAutoRenewing && (
@@ -322,12 +322,12 @@ export default function GrantSettingsModal({
                               <span className="badge">Single period</span>
                             )}
                             <span style={{ flex: 1 }} />
-                            <CopyButton text={m.nodeKey} label="Copy key" />
+                            <CopyButton text={m.node_key} label="Copy key" />
                           </div>
 
                           <dl className="kv" style={{ marginTop: 7 }}>
                             <dt>node key</dt>
-                            <dd>{m.nodeKey}</dd>
+                            <dd>{m.node_key}</dd>
 
                             <dt>current period ends</dt>
                             <dd>
@@ -411,19 +411,13 @@ export default function GrantSettingsModal({
               </div>
             )}
 
-            {(database.publisher || database.publish || database.snapshot) && (
+            {(database.publisher || database.publish) && (
               <div className="kv-card" style={{ marginTop: 8 }}>
                 <dl className="kv">
                   {database.publisher && (
                     <>
                       <dt>publisher key</dt>
                       <dd>{database.publisher}</dd>
-                    </>
-                  )}
-                  {database.snapshot && (
-                    <>
-                      <dt>snapshot</dt>
-                      <dd>{database.snapshot}</dd>
                     </>
                   )}
                   {database.publish && (
@@ -434,14 +428,14 @@ export default function GrantSettingsModal({
                           ? 'uninspected'
                           : String(database.publish.pending)}
                       </dd>
-                      {database.publish.lastAttempt && (
+                      {database.publish.last_attempt && (
                         <>
                           <dt>last relay attempt</dt>
                           <dd>
-                            {database.publish.lastAttempt.outcome} at{' '}
-                            {database.publish.lastAttempt.at}
-                            {database.publish.lastAttempt.status != null
-                              ? ` (${database.publish.lastAttempt.status})`
+                            {database.publish.last_attempt.outcome} at{' '}
+                            {database.publish.last_attempt.at}
+                            {database.publish.last_attempt.status != null
+                              ? ` (${database.publish.last_attempt.status})`
                               : ''}
                           </dd>
                         </>
@@ -467,8 +461,8 @@ export default function GrantSettingsModal({
                   <dd>
                     {heads.length > 0 ? (
                       heads.map((h) => (
-                        <div key={`${h.deviceId}:${h.writerSeq}`}>
-                          device {short(h.deviceId, 8)} · seq #{h.writerSeq} · {short(h.entryHash, 8)}
+                        <div key={`${h.device_id}:${h.writer_seq}`}>
+                          device {short(h.device_id, 8)} · seq #{h.writer_seq} · {short(h.entry_hash, 8)}
                         </div>
                       ))
                     ) : (

@@ -154,9 +154,15 @@ export default function App() {
           <h1>LastDB Browser</h1>
         </div>
 
-        <span className={`status-pill ${statusTone}`}>
+        <span className={`status-pill ${statusTone}`} title={status?.refusal || undefined}>
           <span className={`dot ${statusTone}`} />
-          {status == null ? 'connecting…' : status.ok ? 'node up' : 'node unreachable'}
+          {status == null
+            ? 'connecting…'
+            : status.ok
+              ? 'node up'
+              : status.refusal
+                ? 'unsupported LastDB version'
+                : 'node unreachable'}
         </span>
 
         {status?.socket && (
