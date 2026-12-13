@@ -57,7 +57,7 @@ export async function health() {
 }
 
 /**
- * Level 1 — databases registered on the node (`POST /v1/x/databases` `list`).
+ * Level 1 — databases registered on the node (`POST /app/x/databases` `list`).
  */
 export async function databases() {
   const payload = await call('/db/databases', undefined, 'databases');
@@ -66,7 +66,7 @@ export async function databases() {
 
 /**
  * Level 1b — folded signed grants, relays, and publisher stream tips for one
- * database (`POST /v1/x/databases` `grants` + `relays` + `heads`).
+ * database (`POST /app/x/databases` `grants` + `relays` + `heads`).
  */
 export async function databaseGrants(databaseId, labelName) {
   const qs = databaseId ? `?database=${encodeURIComponent(databaseId)}` : '';
@@ -79,7 +79,7 @@ export async function databaseGrants(databaseId, labelName) {
 }
 
 /**
- * Level 2 — schemas on one selected database (`POST /v1/x/databases` `schemas`
+ * Level 2 — schemas on one selected database (`POST /app/x/databases` `schemas`
  * with `include_full: true`, so field types, descriptions, field hashes, and
  * `record_keys` arrive in the same single round-trip).
  */
@@ -111,7 +111,7 @@ async function read(item, label) {
 }
 
 /**
- * Level 3a — a cursor page of primary keys in a schema (`POST /v1/read` with
+ * Level 3a — a cursor page of primary keys in a schema (`POST /app/read` with
  * `keys_only: true`).
  */
 export async function keyList(databaseId, schemaName, { cursor = null, limit = 100 } = {}) {
@@ -133,7 +133,7 @@ export async function keyList(databaseId, schemaName, { cursor = null, limit = 1
 
 /**
  * Level 3b — a keyed or range lookup (`ReadByKey` or `ReadByRange` on
- * `POST /v1/read`, optionally through a named alternate key `via`).
+ * `POST /app/read`, optionally through a named alternate key `via`).
  */
 export async function keyLookup(databaseId, schemaName, spec, { limit = 100, cursor = null } = {}) {
   const item = {
@@ -153,7 +153,7 @@ export async function keyLookup(databaseId, schemaName, spec, { limit = 100, cur
 }
 
 /**
- * Level 4 — one record by primary key (`POST /v1/read` `ReadByKey`).
+ * Level 4 — one record by primary key (`POST /app/read` `ReadByKey`).
  */
 export async function record(databaseId, schemaName, key) {
   const keyInput = { hash: key.hash };

@@ -69,7 +69,7 @@ function getClient() {
   return client;
 }
 
-// One `GET /v1/version` per client: the SDK speaks exactly one app API version,
+// One `GET /app/version` per client: the SDK speaks exactly one app API version,
 // so a node that serves another one is refused in plain words before any read.
 let versionChecked = null;
 
