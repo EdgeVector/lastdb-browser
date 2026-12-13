@@ -14,6 +14,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   AppApiError,
+  NodeVersionError,
   TransportError,
   connect,
   resolveSocketPath as resolveNodeSocketPath,
@@ -68,16 +69,39 @@ function getClient() {
   return client;
 }
 
+// One `GET /v1/version` per client: the SDK speaks exactly one app API version,
+// so a node that serves another one is refused in plain words before any read.
+let versionChecked = null;
+
+async function getReadyClient() {
+  const client = getClient();
+  if (!versionChecked || versionChecked.client !== client) {
+    versionChecked = { client, reply: client.checkVersion() };
+  }
+  const check = versionChecked;
+  try {
+    await check.reply;
+  } catch (err) {
+    if (versionChecked === check) versionChecked = null;
+    throw err;
+  }
+  return client;
+}
+
 function maybeResetClient(err) {
   if (err instanceof TransportError) {
     cachedClient = null;
     cachedSocket = null;
+    versionChecked = null;
   }
 }
 
 function formatError(err, fallback = 'node request failed') {
   if (!err) return fallback;
   if (typeof err === 'string') return err;
+  if (err instanceof NodeVersionError) {
+    return `This LastDB Browser needs a LastDB that serves app API ${err.expected}. This node (${err.build}) serves app API ${err.reported}.`;
+  }
   if (err instanceof AppApiError) {
     return err.code ? `${err.message} (${err.code})` : err.message;
   }
@@ -344,16 +368,18 @@ const server = http.createServer(async (req, res) => {
       const socketExists = fs.existsSync(sock);
       let nodeOk = false;
       let nodeMs = null;
+      let refusal = null;
       if (socketExists) {
         const started = Date.now();
         try {
-          const client = getClient();
+          const client = await getReadyClient();
           await client.databasesListAction({ action: 'list' });
           nodeOk = true;
           nodeMs = Date.now() - started;
         } catch (err) {
           maybeResetClient(err);
           nodeOk = false;
+          if (err instanceof NodeVersionError) refusal = formatError(err);
         }
       }
       sendJson(res, 200, {
@@ -361,6 +387,7 @@ const server = http.createServer(async (req, res) => {
         socket: sock,
         socket_exists: socketExists,
         node_ms: nodeMs,
+        ...(refusal ? { refusal } : {}),
       });
       return;
     }
@@ -369,7 +396,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/db/databases' && req.method === 'GET') {
       const started = Date.now();
       try {
-        const client = getClient();
+        const client = await getReadyClient();
         const data = await client.databasesListAction({ action: 'list' });
         const ms = Date.now() - started;
         const bytes = Buffer.byteLength(JSON.stringify(data));
@@ -394,7 +421,7 @@ const server = http.createServer(async (req, res) => {
       const selector = db ? { database: db } : {};
       const started = Date.now();
       try {
-        const client = getClient();
+        const client = await getReadyClient();
         const [grantsRes, relaysRes, headsRes] = await Promise.allSettled([
           client.databasesGrantsAction({ action: 'grants', ...selector }),
           client.databasesRelaysAction({ action: 'relays', ...selector }),
@@ -462,7 +489,7 @@ const server = http.createServer(async (req, res) => {
       const db = database && database.trim() ? database.trim() : undefined;
       const started = Date.now();
       try {
-        const client = getClient();
+        const client = await getReadyClient();
         const reqBody = { action: 'schemas', include_full: true };
         if (db) reqBody.database = db;
         const reply = await client.databasesSchemasAction(reqBody);
@@ -532,7 +559,7 @@ const server = http.createServer(async (req, res) => {
       }
       const started = Date.now();
       try {
-        const client = getClient();
+        const client = await getReadyClient();
         const {
           results: [first],
         } = await client.read({ reads: [item] });
