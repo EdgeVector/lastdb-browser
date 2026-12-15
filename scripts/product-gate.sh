@@ -12,7 +12,7 @@ if [ "${LASTDB_CHANNEL:-}" = nightly ]; then
   people_channel=next
 fi
 
-export GH_TOKEN="${GITHUB_TOKEN:?}"
+export GH_TOKEN="${GITHUB_TOKEN:-}"
 
 session_json="$preview_dir/session.json"
 session_err="$preview_dir/session.err"
