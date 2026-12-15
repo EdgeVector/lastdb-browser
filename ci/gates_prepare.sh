@@ -11,7 +11,9 @@ fi
 npm ci
 npm run build
 
-bash ci/fetch_people.sh
+# source (not bash): PEOPLE_* exports must stay in this setup shell for the tests below.
+# shellcheck source=ci/fetch_people.sh
+source ci/fetch_people.sh
 test -n "${PEOPLE_SHA:-}"
 test -d people-source
 if [ -f people-source/scripts/registry-prepare.sh ]; then
