@@ -1,13 +1,8 @@
 name: ci-required
 
-# The gate of record for EdgeVector/lastdb-browser. The gate job runs scripts/ci.sh.
-# The app-preview job opens the built Browser on real nodes of a released LastDB.
-# Which LastDB (Tom, 2026-12-07): LastDB keeps the app contract and proves it on every
-# build; this app proves itself on a released LastDB, here. Stable lane advisory until a
-# stable LastDB with app API 5 ships; re-require it after that release. The newest
-# nightly runs the same commands as a warning. A failure on either lane does not fail
-# ci-required. This app does not build LastDB and has no scheduled run for LastDB
-# changes. No tests.
+# Gate of record for EdgeVector/lastdb-browser. The check job runs scripts/ci.sh.
+# Product gates call shared app-lastdb-gates: nightly is the required development
+# gate; stable waits when Homebrew is behind app_api_version. No tests.
 on:
   pull_request:
     branches: [main]
@@ -23,8 +18,8 @@ permissions:
   contents: read
 
 jobs:
-  gate:
-    name: gate
+  check:
+    name: check
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -32,11 +27,11 @@ jobs:
         with:
           persist-credentials: false
       - name: App CI rules
-        uses: EdgeVector/.github/app-ci-rules@a8f003dbf8c78e56dfa5801ea0435be74965c5dc
+        uses: EdgeVector/.github/app-ci-rules@d449647f04e8ff727484074a7ec23053bc2d6d7e
         with:
           fail-on-findings: "true"
       - name: Check that CI points down the layers
-        uses: EdgeVector/.github/repo-layer-check@a8f003dbf8c78e56dfa5801ea0435be74965c5dc
+        uses: EdgeVector/.github/repo-layer-check@d449647f04e8ff727484074a7ec23053bc2d6d7e
         with:
           fail-on-findings: "true"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -47,86 +42,24 @@ jobs:
           NO_COLOR: "1"
         run: bash scripts/ci.sh
 
-  app-preview:
-    name: app-preview on LastDB ${{ matrix.lastdb }}
-    strategy:
-      fail-fast: false
-      matrix:
-        lastdb: [stable, nightly]
-    # Stable lane advisory until a stable LastDB with app API 5 ships; re-require it after that release.
-    # Nightly stays a warning and does not fail ci-required.
-    continue-on-error: ${{ matrix.lastdb == 'stable' || matrix.lastdb == 'nightly' }}
-    # LastDB releases only the Apple silicon build.
-    runs-on: macos-15
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-      - name: Fetch and verify the newest LastDB ${{ matrix.lastdb }}
-        id: lastdb
-        uses: EdgeVector/.github/lastdb-node@a8f003dbf8c78e56dfa5801ea0435be74965c5dc
-        with:
-          channel: ${{ matrix.lastdb }}
-          start: 'false'
-      - name: Start a fresh org session with a local relay
-        env:
-          PEOPLE_CHANNEL: ${{ matrix.lastdb == 'nightly' && 'next' || 'stable' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/browser-preview"
-          lastdb dev up --preset org --channel "$PEOPLE_CHANNEL" --json > "$RUNNER_TEMP/browser-preview/session.json" 2> "$RUNNER_TEMP/browser-preview/session.err"
-      - name: Build the shipped UI and install Chromium for screenshots
-        run: |
-          npm ci
-          npm run build
-          npx --yes playwright@1.65.2 install chromium
-      - name: Capture the actual Browser for manual review
-        env:
-          LASTDB_CHANNEL: ${{ matrix.lastdb }}
-          LASTDB_VERSION: ${{ steps.lastdb.outputs.version }}
-          LASTDB_REVISION: ${{ steps.lastdb.outputs.revision }}
-        run: |
-          node scripts/capture-on-node.mjs
-          {
-            echo "## Browser preview on LastDB $LASTDB_CHANNEL"
-            echo
-            echo "App \`$GITHUB_SHA\` on LastDB $LASTDB_CHANNEL \`$LASTDB_VERSION\` (\`$LASTDB_REVISION\`): the built Browser opened on the writer, contributor, reader and owner nodes of a fresh \`lastdb dev up --preset org\` session."
-            echo "The screenshots are in the artifact \`browser-preview-$LASTDB_CHANNEL-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT\`; review them manually."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Stop nodes and delete the owned session
-        if: always()
-        run: lastdb dev down --delete > "$RUNNER_TEMP/browser-preview/cleanup.txt" 2>&1
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: always()
-        with:
-          name: browser-preview-${{ matrix.lastdb }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/browser-preview/
-          retention-days: 7
-          if-no-files-found: error
-      - name: Warn when the stable lane cannot run app API 5
-        if: ${{ failure() && matrix.lastdb == 'stable' }}
-        shell: bash
-        run: |
-          echo "::warning title=LastDB stable::Stable lane advisory until a stable LastDB with app API 5 ships; re-require it after that release."
-      - name: Warn when the nightly breaks this app
-        if: ${{ failure() && matrix.lastdb == 'nightly' }}
-        shell: bash
-        run: |
-          echo "::warning title=LastDB nightly::LastDB Browser does not pass on the newest LastDB nightly. This does not block. If the stable job passes, report the behavior LastDB Browser relies on to EdgeVector/lastdb, so it joins the app contract."
+  product-gates:
+    name: LastDB product gates
+    permissions:
+      contents: read
+    uses: ./.github/workflows/product-gates.yml
 
   ci-required:
     name: ci-required
     if: ${{ always() }}
-    needs: [gate, app-preview]
+    needs: [check, product-gates]
     runs-on: ubuntu-24.04
     steps:
-      - name: Every needed job succeeded
+      - name: Require every needed job to succeed
         env:
-          RESULT: ${{ needs.gate.result }}
-          # Both lanes are continue-on-error. Stable lane advisory until a stable LastDB
-          # with app API 5 ships; re-require it after that release.
-          PREVIEW_RESULT: ${{ needs.app-preview.result }}
-        run: test "$RESULT" = success && test "$PREVIEW_RESULT" = success
+          CHECK: ${{ needs.check.result }}
+          GATES: ${{ needs.product-gates.result }}
+        run: |
+          set -euo pipefail
+          echo "check=$CHECK gates=$GATES"
+          test "$CHECK" = success
+          test "$GATES" = success
