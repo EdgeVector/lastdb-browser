@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch People from the App Registry for lastdb dev up --preset org.
+# Fetch People from the PROD App Registry (same logic as EdgeVector/.github app-dependency).
 set -euo pipefail
 
 readonly GITHUB_ACTIONS_SHA=8f54c28453e3ae2297e7ede874a168ef0c3d68cc
@@ -24,9 +24,26 @@ GITHUB_OUTPUT="$out" "$py" "$root/app-dependency/fetch.py" \
   --app-id people \
   --path people-source \
   --channel next \
-  --api-version 5
+  --api-version 5 \
+  --version-range '^4.0.0'
 
+# Map fetch outputs into PEOPLE_* for this step and later steps.
+# GITHUB_ENV alone is next-step only; gates_prepare reads PEOPLE_SHA in-process.
 while IFS= read -r line; do
   [[ "$line" == *=* ]] || continue
-  echo "$line" >>"${GITHUB_ENV:?}"
+  key="${line%%=*}"
+  val="${line#*=}"
+  case "$key" in
+    sha) key=PEOPLE_SHA ;;
+    version) key=PEOPLE_VERSION ;;
+    path) key=PEOPLE_PATH ;;
+    range) key=PEOPLE_RANGE ;;
+    source) key=PEOPLE_SOURCE_URL ;;
+    sha256) key=PEOPLE_SHA256 ;;
+    *) continue ;;
+  esac
+  echo "$key=$val" >>"${GITHUB_ENV:?}"
+  export "$key=$val"
 done <"$out"
+test -n "${PEOPLE_SHA:-}"
+test -n "${PEOPLE_VERSION:-}"
