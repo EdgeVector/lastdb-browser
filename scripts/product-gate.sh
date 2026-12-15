@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test -n "${LASTDB_BIN:-}"
 export PATH="$LASTDB_BIN:$PATH"
+unset LASTDB_HOME LASTDB_SOCKET LASTDB_SOCKET_PATH LASTDB_APP || true
 
 preview_dir="$RUNNER_TEMP/browser-preview"
 mkdir -p "$preview_dir"
