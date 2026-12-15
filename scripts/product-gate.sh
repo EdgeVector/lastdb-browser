@@ -12,6 +12,14 @@ if [ "${LASTDB_CHANNEL:-}" = nightly ]; then
   people_channel=next
 fi
 
-lastdb dev up --preset org --channel "$people_channel" --json >"$preview_dir/session.json" 2>"$preview_dir/session.err"
+export GH_TOKEN="${GITHUB_TOKEN:?}"
+
+session_json="$preview_dir/session.json"
+session_err="$preview_dir/session.err"
+if ! lastdb dev up --preset org --channel "$people_channel" --json >"$session_json" 2>"$session_err"; then
+  echo 'lastdb dev up failed:' >&2
+  cat "$session_err" >&2
+  exit 1
+fi
 node scripts/capture-on-node.mjs
-lastdb dev down --delete >"$preview_dir/cleanup.txt" 2>&1
+lastdb dev down --delete >"$preview_dir/cleanup.txt" 2>&1 || true
