@@ -19,13 +19,19 @@ export PATH="$contract_venv/bin:$PATH"
 
 out="$RUNNER_TEMP/people-fetch.out"
 : >"$out"
+rm -rf people-source
 GITHUB_OUTPUT="$out" python3 "$root/app-dependency/fetch.py" \
   --app-id people \
   --path people-source \
   --channel next \
-  --api-version 5
+  --api-version 5 \
+  --version-range '^4.0.0'
 
 while IFS= read -r line; do
   [[ "$line" == *=* ]] || continue
   echo "$line" >>"${GITHUB_ENV:?}"
+  case "${line%%=*}" in
+    sha) echo "PEOPLE_SHA=${line#*=}" >>"${GITHUB_ENV:?}" ;;
+    version) echo "PEOPLE_VERSION=${line#*=}" >>"${GITHUB_ENV:?}" ;;
+  esac
 done <"$out"
