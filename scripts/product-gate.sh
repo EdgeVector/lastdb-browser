@@ -15,9 +15,13 @@ fi
 
 export GH_TOKEN="${GITHUB_TOKEN:-}"
 
+people_source="${PEOPLE_SOURCE:?}"
+test -x "$people_source/dist/people"
+
 session_json="$preview_dir/session.json"
 session_err="$preview_dir/session.err"
-if ! lastdb dev up --preset org --channel "$people_channel" --json >"$session_json" 2>"$session_err"; then
+if ! lastdb dev up --preset org --channel "$people_channel" --people-source "$people_source" --json \
+  >"$session_json" 2>"$session_err"; then
   echo 'lastdb dev up failed:' >&2
   cat "$session_err" >&2
   exit 1

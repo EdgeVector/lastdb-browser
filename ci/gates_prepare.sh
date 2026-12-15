@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the shipped UI and Playwright Chromium for browser product gates.
+# Build the shipped UI and Playwright Chromium; prepare People for the org preset.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ "$(uname -s)" = Darwin ] && [ -d /Users/runner/hostedtoolcache/node ]; then
@@ -10,4 +10,14 @@ if [ "$(uname -s)" = Darwin ] && [ -d /Users/runner/hostedtoolcache/node ]; then
 fi
 npm ci
 npm run build
+
+bash ci/fetch_people.sh
+test -n "${PEOPLE_SHA:-}"
+test -d people-source
+if [ -f people-source/scripts/registry-prepare.sh ]; then
+  (cd people-source && bash scripts/registry-prepare.sh)
+  test -x people-source/dist/people
+fi
+printf 'PEOPLE_SOURCE=%s\n' "$(cd people-source && pwd)" >>"${GITHUB_ENV:?}"
+
 npx --yes playwright@1.65.2 install chromium
