@@ -115,8 +115,7 @@ export default function RecordPane({
   }
 
   const primary = schema.record_keys?.primary;
-  const alternates = schema.record_keys?.alternates ?? {};
-  const altEntries = Object.entries(alternates);
+  const altEntries = Object.entries(schema.field_keys ?? {}).filter(([, mark]) => mark.alternate_key || mark.sorted);
 
   return (
     <div className="col col-record">
@@ -182,23 +181,19 @@ export default function RecordPane({
                   <dt>database</dt>
                   <dd>{database.name || database.id}</dd>
                   <dt>type</dt>
-                  <dd>{schema.schema_type}</dd>
+                  <dd>{schema.record_keys?.primary?.kind ?? '—'}</dd>
                   <dt>primary key</dt>
                   <dd>
                     {primary?.kind === 'hash_range'
-                      ? `hash + range (${primary.range_type || 'String'})`
+                      ? `hash + range (${typeName(primary.range_type) || 'string'})`
                       : 'hash'}
                   </dd>
                   {altEntries.length > 0 && (
                     <>
-                      <dt>alternates</dt>
+                      <dt>marked fields</dt>
                       <dd>
                         {altEntries
-                          .map(([name, def]) =>
-                            def.kind === 'hash_range'
-                              ? `${name} (hash + ${def.range_type || 'String'})`
-                              : `${name} (hash)`,
-                          )
+                          .map(([name, mark]) => mark.sorted ? `${name} (sorted ${mark.sorted})` : `${name} (alternate key)`)
                           .join(', ')}
                       </dd>
                     </>
@@ -344,6 +339,6 @@ export default function RecordPane({
 function typeName(t) {
   if (!t) return '';
   if (typeof t === 'string') return t;
-  if (t.Array) return `Array<${typeName(t.Array)}>`;
+  if (t.array) return `Array<${typeName(t.array)}>`;
   return JSON.stringify(t);
 }

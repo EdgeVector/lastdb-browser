@@ -41,16 +41,16 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 
 ## SDK calls
 
-Every node operation goes through `@lastdb/app-sdk` 5.1.2 (`connect`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 5, and the bridge checks the node's `GET /app/version` once and refuses a node that serves another app API version:
+Every node operation goes through `@lastdb/app-sdk` 7.9.0 (`connectApp`, the typed `client.databases*Action` methods, and `client.read`), with no path to `client.write`. The app declares app API version 6, and the bridge checks the node's `GET /app/v6/version` once and refuses a node that serves another app API version:
 
 | Level | SDK call | Notes |
 |---|---|---|
 | 1 · Databases | `client.databasesListAction({ action: "list" })` | Databases on the node, with their current `role` and `may` permissions. |
 | 1b · Grant settings | `client.databasesGrantsAction` / `databasesRelaysAction` / `databasesHeadsAction({ action, database })` | Folded signed member grants (`role`, `until_ms`, `period_ms`, `renew_until_ms`), public read (`any`), signed relays, and held stream heads when clicking a database's grant badge or permissions. |
-| 2 · Schemas | `client.databasesSchemasAction({ action: "schemas", database, include_full: true })` + one `client.read({ reads })` (`keys_only: true, limit: 1` per schema; the SDK splits the list) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
-| 3 · Keys (browse) | `client.read({ reads: [{ database, schema, keys_only: true, limit, cursor }] })` | Cursor-paged primary key identities; reads no field values. |
-| 3 · Keys (lookup) | `client.read({ reads: [{ database, schema, key \| range, via? }] })` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
-| 4 · Record | `client.read({ reads: [{ database, schema, key }] })` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
+| 2 · Schemas | `client.databasesSchemasAction({ action: "schemas", database, include_full: true })` + one `client.read({ reads })` (`kind: "key_list", limit: 1` per schema; the SDK splits the list) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
+| 3 · Keys (browse) | `client.read({ reads: [{ database, schema, kind: "key_list", limit, cursor }] })` | Cursor-paged primary key identities; reads no field values. |
+| 3 · Keys (lookup) | `client.read({ reads: [{ database, schema, kind: "range", range: { kind: "all", hash }, via? }] })` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
+| 4 · Record | `client.read({ reads: [{ database, schema, kind: "key", key }] })` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
 | 5 · Field | none | Reuses the field value and schema metadata already loaded. |
 
 ## Files & Origin Boundary
@@ -60,13 +60,13 @@ A field value that resolves to an existing local path offers *Open*, *Reveal in 
 ## Layout
 
 ```
-server.mjs         read-only HTTP-to-socket bridge (/app/x/databases + /app/read + safe file stat/open)
+server.mjs         read-only HTTP-to-socket bridge (/app/v6/x/databases + /app/v6/read + safe file stat/open)
 src/api.js         one function per drill-down step; the hydration policy lives here
 src/useAsync.js    load-on-open with a stale-response guard
 src/components/    DatabaseList · SchemaList · KeyList · RecordPane · FieldPane · RequestLog
 ```
 
-This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 5 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
+This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 6 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
 
 ## Contributing
 

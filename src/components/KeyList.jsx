@@ -7,8 +7,8 @@ const PAGE_SIZES = [25, 50, 100, 250];
 /**
  * Level 3 — keys in the selected schema on the selected database.
  *
- *  · BROWSE pages primary keys via `POST /app/read` (`keys_only: true`).
- *  · KEYED LOOKUP queries one key or range via `POST /app/read` (`ReadByKey` /
+ *  · BROWSE pages primary keys via `POST /app/v6/read` (`kind: "key_list"`).
+ *  · KEYED LOOKUP queries one key or range via `POST /app/v6/read` (`ReadByKey` /
  *    `ReadByRange`), using either the primary key or a named alternate key.
  */
 export default function KeyList({ database, schema, selectedKey, onSelect }) {
@@ -21,13 +21,11 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
   const [rangeInput, setRangeInput] = useState('');
   const [lookup, setLookup] = useState(null);
 
-  const primaryDef = schema?.record_keys?.primary ?? {
-    kind: schema?.schema_type === 'HashRange' ? 'hash_range' : 'hash',
-  };
-  const alternates = schema?.record_keys?.alternates ?? {};
-  const altNames = Object.keys(alternates);
-  const activeKeyDef = via && alternates[via] ? alternates[via] : primaryDef;
-  const isHashRange = activeKeyDef?.kind === 'hash_range';
+  const primaryDef = schema?.record_keys?.primary ?? { kind: 'hash' };
+  const marks = schema?.field_keys ?? {};
+  const altNames = Object.keys(marks).filter((name) => marks[name].alternate_key || marks[name].sorted);
+  const isSorted = Boolean(via && marks[via]?.sorted);
+  const isHashRange = !via && primaryDef.kind === 'hash_range';
 
   const result = useAsync(
     !database || !schema
@@ -61,16 +59,23 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
 
   function runLookup(e) {
     e.preventDefault();
+    if (isSorted) {
+      setLookup({ kind: 'range', via, range: { kind: 'sorted' } });
+      return;
+    }
     const hash = hashInput.trim();
     if (!hash) return;
+    if (via) {
+      setLookup({ kind: 'range', via, range: { kind: 'all', hash } });
+      return;
+    }
     const range = rangeInput.trim();
-    const viaPart = via ? { via } : {};
     if (isHashRange && range) {
-      setLookup({ ...viaPart, key: { hash, range } });
+      setLookup({ kind: 'key', key: { hash, range } });
     } else if (isHashRange && !range) {
-      setLookup({ ...viaPart, range: { hash } });
+      setLookup({ kind: 'range', range: { kind: 'all', hash } });
     } else {
-      setLookup({ ...viaPart, key: { hash } });
+      setLookup({ kind: 'key', key: { hash } });
     }
   }
 
@@ -78,8 +83,7 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
     const hash = hashInput.trim();
     const prefix = rangeInput.trim();
     if (!hash) return;
-    const viaPart = via ? { via } : {};
-    setLookup({ ...viaPart, range: prefix ? { hash, prefix } : { hash } });
+    setLookup({ kind: 'range', range: prefix ? { kind: 'prefix', hash, prefix } : { kind: 'all', hash } });
   }
 
   if (!database || !schema) {
@@ -147,26 +151,28 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
                 <option value="">Primary key ({primaryDef.kind})</option>
                 {altNames.map((name) => (
                   <option key={name} value={name}>
-                    Alternate: {name} ({alternates[name].kind})
+                    {marks[name].sorted ? 'Sorted' : 'Alternate'}: {name}
                   </option>
                 ))}
               </select>
             )}
-            <input
-              placeholder="Hash coordinate…"
-              value={hashInput}
-              onChange={(e) => setHashInput(e.target.value)}
-            />
+            {!isSorted && (
+              <input
+                placeholder={via ? 'Field value…' : 'Hash coordinate…'}
+                value={hashInput}
+                onChange={(e) => setHashInput(e.target.value)}
+              />
+            )}
             {isHashRange && (
               <input
-                placeholder={`Range (${activeKeyDef.range_type || 'String'}, or prefix)…`}
+                placeholder={`Range (${primaryDef.range_type || 'string'}, or prefix)…`}
                 value={rangeInput}
                 onChange={(e) => setRangeInput(e.target.value)}
               />
             )}
             <div className="toolbar" style={{ marginTop: 0 }}>
-              <button type="submit" className="btn-primary" disabled={!hashInput.trim()}>
-                {isHashRange && rangeInput.trim()
+              <button type="submit" className="btn-primary" disabled={!isSorted && !hashInput.trim()}>
+                {isSorted ? 'List in order' : via ? 'Find records' : isHashRange && rangeInput.trim()
                   ? 'Exact key'
                   : isHashRange
                     ? 'All under hash'
@@ -200,7 +206,8 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
         {mode === 'lookup' && !lookup && !error && (
           <div className="empty-state">
             <strong>Direct keyed lookup</strong>
-            Enter a hash coordinate{isHashRange ? ' (and optional range or prefix)' : ''} above.
+            {isSorted ? 'List records in the selected order.' : via ? 'Enter a field value above.' :
+              isHashRange ? 'Enter a hash and optional range or prefix above.' : 'Enter a hash above.'}
           </div>
         )}
         {!loading && !error && rows.length === 0 && (mode === 'browse' || lookup) && (

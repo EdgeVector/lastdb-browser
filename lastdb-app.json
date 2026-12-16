@@ -1,7 +1,7 @@
 {
   "app_id": "lastdb-browser",
-  "app_api_version": 5,
-  "version": "4.0.2",
+  "app_api_version": 6,
+  "version": "5.0.0",
   "skills": {
     "lastdb-browser-inspect-records": {
       "path": "skills/lastdb-browser-inspect-records/SKILL.md",
@@ -38,7 +38,7 @@
           "npm",
           "ci"
         ],
-        "timeout_s": 300
+        "timeout_ms": 300000
       },
       {
         "argv": [
@@ -46,7 +46,7 @@
           "run",
           "build"
         ],
-        "timeout_s": 120
+        "timeout_ms": 120000
       }
     ],
     "probe": [
@@ -55,14 +55,14 @@
           "./bin/lastdb-browser",
           "--help"
         ],
-        "timeout_s": 30
+        "timeout_ms": 30000
       },
       {
         "argv": [
           "./bin/lastdb-browser",
           "--version"
         ],
-        "timeout_s": 30
+        "timeout_ms": 30000
       }
     ],
     "links": [

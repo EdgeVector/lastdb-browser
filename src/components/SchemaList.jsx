@@ -156,8 +156,8 @@ export default function SchemaList({
             </div>
             {group.items.map((s) => {
               const primary = s.record_keys?.primary;
-              const altCount = Object.keys(s.record_keys?.alternates || {}).length;
-              const isHR = primary?.kind === 'hash_range' || s.schema_type === 'HashRange';
+              const altCount = Object.values(s.field_keys ?? {}).filter((mark) => mark.alternate_key || mark.sorted).length;
+              const isHR = primary?.kind === 'hash_range';
               const fieldCount = (s.fields || []).length;
               return (
                 <button
@@ -179,7 +179,7 @@ export default function SchemaList({
                         ? `HashRange${primary?.range_type ? ` · ${primary.range_type}` : ''}`
                         : 'Hash'}
                     </span>
-                    {altCount > 0 && <span className="badge">+{altCount} alt</span>}
+                    {altCount > 0 && <span className="badge">+{altCount} marked</span>}
                   </div>
                 </button>
               );
