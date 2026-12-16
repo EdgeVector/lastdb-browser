@@ -16,7 +16,7 @@ import {
   AppApiError,
   NodeVersionError,
   TransportError,
-  connect,
+  connectApp,
   resolveSocketPath as resolveNodeSocketPath,
 } from '@lastdb/app-sdk';
 
@@ -59,7 +59,7 @@ let cachedSocket = null;
 function getClient() {
   const socketPath = resolveSocketPath();
   if (cachedClient && cachedSocket === socketPath) return cachedClient;
-  const client = connect({
+  const client = connectApp({
     appId: CLIENT_ID,
     socketPath,
     timeoutMs: 60_000,
@@ -69,7 +69,7 @@ function getClient() {
   return client;
 }
 
-// One `GET /app/version` per client: the SDK speaks exactly one app API version,
+// One `GET /app/v6/version` per client: the SDK speaks exactly one app API version,
 // so a node that serves another one is refused in plain words before any read.
 let versionChecked = null;
 
@@ -278,6 +278,7 @@ function readBody(req, maxBytes = MAX_JSON_BODY_BYTES) {
 }
 
 const ALLOWED_READ_KEYS = new Set([
+  'kind',
   'database',
   'schema',
   'keys_only',
@@ -301,6 +302,7 @@ function sanitizeReadItem(raw) {
       out[k] = v;
     }
   }
+  if (!['key', 'range', 'key_list'].includes(out.kind)) throw new Error('read kind is required');
   if (typeof out.schema !== 'string' || !out.schema.trim()) {
     throw new Error('schema is required');
   }
@@ -504,13 +506,13 @@ const server = http.createServer(async (req, res) => {
             reads: schemas.map((s) => ({
               ...(db ? { database: db } : {}),
               schema: s.name,
-              keys_only: true,
+              kind: 'key_list',
               limit: 1,
             })),
           });
           schemas.forEach((s, idx) => {
             const item = probeResults[idx];
-            if (item && 'keys' in item && Array.isArray(item.keys)) {
+            if (item?.kind === 'keys' && Array.isArray(item.keys)) {
               s.has_data = item.keys.length > 0;
             }
           });
@@ -575,7 +577,7 @@ const server = http.createServer(async (req, res) => {
           });
           return;
         }
-        if ('error' in first && first.error) {
+        if (first.kind === 'error') {
           sendJson(res, 200, {
             ok: false,
             status: 400,

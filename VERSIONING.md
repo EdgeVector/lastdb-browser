@@ -1,6 +1,6 @@
 # LastDB Browser compatibility contract
 
-LastDB Browser is a stable app, now `4.x` on app API 5. Release `3.0.0` moved it to LastDB app API 3 (`@lastdb/app-sdk` 3.0.0); it runs only on a LastDB that serves app API 3. `2.x` stays listed for app API 2 nodes and `1.x` for app API 1 nodes. Its release follows the [common LastDB app versioning policy](https://github.com/EdgeVector/lastdb/blob/main/docs/app-versioning.md).
+LastDB Browser is a stable app, now `5.x` on app API 6. Release `3.0.0` moved it to LastDB app API 3 (`@lastdb/app-sdk` 3.0.0); it runs only on a LastDB that serves app API 3. `2.x` stays listed for app API 2 nodes and `1.x` for app API 1 nodes. Its release follows the [common LastDB app versioning policy](https://github.com/EdgeVector/lastdb/blob/main/docs/app-versioning.md).
 
 A `stable` registry channel is a distribution lane; the declared `stable` stage in `app-versioning.json` and SemVer define the compatibility promise below.
 
@@ -22,8 +22,14 @@ Breaking a supported launcher command, flag, environment variable, or read-only 
 
 ## Version sources and release evidence
 
-`lastdb-app.json`, `package.json`, and both root package entries in `package-lock.json` declare the app release version; runtime `lastdb-browser --version` reads `package.json`. `scripts/check-app-versioning.py` verifies source alignment in the required CI gate, while the `app-preview` job installs and captures the built app across `writer`, `contributor`, `reader`, and direct `owner` nodes on an isolated local-relay session. Stable lane advisory until a stable LastDB with app API 5 ships; re-require it after that release.
+`lastdb-app.json`, `package.json`, and both root package entries in `package-lock.json` declare the app release version; runtime `lastdb-browser --version` reads `package.json`. `scripts/check-app-versioning.py` verifies source alignment in the required CI gate, while the `app-preview` job installs and captures the built app across `writer`, `contributor`, `reader`, and direct `owner` nodes on an isolated local-relay session. Stable lane advisory until a stable LastDB with app API 6 ships; re-require it after that release.
 
 ## 4.0.0
 
 This release requires LastDB app API 5. Nodes on earlier app APIs must use the previous compatible release.
+
+## 5.0.0
+
+This version requires LastDB App API 6 and pins SDK 7.9.0.
+Keep the previous releases available to older nodes. Preserve existing
+record keys, field types and data when qualifying an upgrade.

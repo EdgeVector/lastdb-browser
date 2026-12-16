@@ -60,7 +60,7 @@ function Permissions({ may, onInspect }) {
  * Level 1 — databases registered on the node.
  *
  * Every row shows the grants and current admission permissions returned by
- * `POST /app/x/databases` (`list`). Clicking the `Grant: <role>` badge or any
+ * `POST /app/v6/x/databases` (`list`). Clicking the `Grant: <role>` badge or any
  * permission chip opens the Grant Settings inspector (`grants` + `relays` +
  * `heads`). Can collapse into a slim rail once a database is selected to give
  * more horizontal room to deeper panes.
