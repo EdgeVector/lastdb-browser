@@ -8,10 +8,8 @@ unset LASTDB_HOME LASTDB_SOCKET LASTDB_SOCKET_PATH LASTDB_APP || true
 
 preview_dir="$RUNNER_TEMP/browser-preview"
 mkdir -p "$preview_dir"
-people_channel=stable
-if [ "${LASTDB_CHANNEL:-}" = nightly ]; then
-  people_channel=next
-fi
+# Use the channel selected when downloading the signed release.
+people_channel="${PEOPLE_CHANNEL:?}"
 
 export GH_TOKEN="${GITHUB_TOKEN:-}"
 
