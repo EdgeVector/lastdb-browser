@@ -2,3 +2,5 @@
 # depends_on: EdgeVector repositories below this one that CI may use.
 layer = "app"
 depends_on = ["lastdb", "homebrew-lastdb"]
+# The org preset uses this signed CI input only.
+registry_apps = ["people"]
