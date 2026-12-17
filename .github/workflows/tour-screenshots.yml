@@ -1,0 +1,39 @@
+name: Browser tour screenshots
+
+# Generate assets for documentation on demand or when the capture recipe changes.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/tour-screenshots.yml
+      - scripts/capture-tour.mjs
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "22"
+      - name: Build Browser and render the sample catalog
+        run: |
+          npm ci
+          npm run build
+          mkdir -p "$RUNNER_TEMP/render"
+          cp scripts/capture-tour.mjs "$RUNNER_TEMP/render/"
+          npm install --prefix "$RUNNER_TEMP/render" --ignore-scripts playwright@1.65.2
+          "$RUNNER_TEMP/render/node_modules/.bin/playwright" install chromium
+          node "$RUNNER_TEMP/render/capture-tour.mjs" "$RUNNER_TEMP/tour"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-tour
+          path: ${{ runner.temp }}/tour/*.png
+          if-no-files-found: error
+          retention-days: 7
