@@ -22,6 +22,18 @@ databases ──▶ schemas ──▶ keys ──▶ record ──▶ field
 
 The footer logs every node request with its latency and response size.
 
+## Cloud sync notices
+
+When you launch Browser without `--db`, a compatible node can include a local sync notice in the database list.
+Browser keeps payment failures visible, including the earliest possible deletion date when available.
+Select **Sync options** to copy a command for the owner to run in Terminal. Browser cannot run
+those commands or access a payment account. Turning sync off replaces the warning with a
+quiet **How to resume** option. Billing and existing deletion deadlines continue separately.
+
+Browser refreshes the local notice on focus and once a minute while visible. A database-bound socket
+or an older node may omit the notice. The owner can inspect the connected home with
+`lastdb status`.
+
 ## Run
 
 ```bash

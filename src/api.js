@@ -61,7 +61,7 @@ export async function health() {
  */
 export async function databases() {
   const payload = await call('/db/databases', undefined, 'databases');
-  return payload.data?.databases ?? [];
+  return { databases: payload.data?.databases ?? [], notice: payload.data?.sync_notice ?? null };
 }
 
 /**
