@@ -33,3 +33,8 @@ This release requires LastDB app API 5. Nodes on earlier app APIs must use the p
 This version requires LastDB App API 6 and pins SDK 7.9.0.
 Keep the previous releases available to older nodes. Preserve existing
 record keys, field types and data when qualifying an upgrade.
+
+## 5.1.0
+
+Show optional sync notices from the database list on App API 6 sockets without a database binding.
+The owner can copy management commands. Browser retains its read-only permissions.

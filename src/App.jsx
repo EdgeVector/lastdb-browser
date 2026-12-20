@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import { short } from './api.js';
 import { useAsync } from './useAsync.js';
+import SyncNotice from './components/SyncNotice.jsx';
 import DatabaseList from './components/DatabaseList.jsx';
 import SchemaList from './components/SchemaList.jsx';
 import KeyList from './components/KeyList.jsx';
@@ -33,6 +34,8 @@ function formatSocketLabel(sock) {
 export default function App() {
   const [databases, setDatabases] = useState([]);
   const [dbState, setDbState] = useState({ loading: true, error: null });
+  const [syncNotice, setSyncNotice] = useState(null);
+  const listRequest = useRef(0);
   const [database, setDatabase] = useState(null);
   const [dbCollapsed, setDbCollapsed] = useState(false);
 
@@ -47,15 +50,48 @@ export default function App() {
   const columnsRef = useRef(null);
 
   const loadDatabases = useCallback(async () => {
+    const request = ++listRequest.current;
     setDbState({ loading: true, error: null });
     try {
       const list = await api.databases();
-      setDatabases(list);
+      if (listRequest.current !== request) return;
+      setDatabases(list.databases);
+      setSyncNotice(list.notice);
       setDbState({ loading: false, error: null });
     } catch (err) {
-      setDbState({ loading: false, error: err.message });
+      if (listRequest.current === request) setDbState({ loading: false, error: err.message });
     }
   }, []);
+
+  // Read the same local notice while the window is visible. A manual reload
+  // wins over an older background read. Never reset the open data panes.
+  useEffect(() => {
+    if (dbState.loading || dbState.error) return;
+    let pending = false;
+    let stopped = false;
+    async function refresh() {
+      if (document.hidden || pending || stopped) return;
+      const request = listRequest.current;
+      pending = true;
+      try {
+        const { notice } = await api.databases();
+        if (!stopped && listRequest.current === request) setSyncNotice(notice);
+      } catch {
+        // A local connection error cannot establish that a payment recovered.
+      } finally {
+        pending = false;
+      }
+    }
+    const timer = setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [dbState]);
 
   const loadSchemas = useCallback(async (dbId) => {
     if (!dbId) {
@@ -241,6 +277,8 @@ export default function App() {
           <kbd>Enter</kbd><span>select</span>
         </span>
       </div>
+
+      <SyncNotice key={syncNotice?.state} notice={syncNotice} />
 
       <div className="columns" ref={columnsRef}>
         <DatabaseList
