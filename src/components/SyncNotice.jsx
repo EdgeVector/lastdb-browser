@@ -64,7 +64,7 @@ export default function SyncNotice({ notice }) {
         <strong>{heading}</strong> {detail}
         {failed && <Deadline ms={notice.billing_after_ms} />}
         {(failed || notice.state === 'payment_required') && (
-          <> <a href="https://github.com/EdgeVector/lastdb/blob/main/docs/payment.md"
+          <> <a href="https://cloud.lastdb.com/billing"
             target="_blank" rel="noopener noreferrer">Fix payment</a></>
         )}
       </div>
