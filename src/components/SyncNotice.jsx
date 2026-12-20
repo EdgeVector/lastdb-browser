@@ -63,6 +63,10 @@ export default function SyncNotice({ notice }) {
       <div role={off ? 'status' : 'alert'}>
         <strong>{heading}</strong> {detail}
         {failed && <Deadline ms={notice.billing_after_ms} />}
+        {(failed || notice.state === 'payment_required') && (
+          <> <a href="https://github.com/EdgeVector/lastdb/blob/main/docs/payment.md"
+            target="_blank" rel="noopener noreferrer">Fix payment</a></>
+        )}
       </div>
       <button type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
         {off ? 'How to resume' : 'Sync options'}
