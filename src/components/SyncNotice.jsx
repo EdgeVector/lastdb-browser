@@ -56,6 +56,10 @@ export default function SyncNotice({ notice }) {
   const dialog = useRef(null);
   if (typeof notice?.state !== 'string' || !Object.hasOwn(notices, notice.state)) return null;
   const [heading, detail] = notices[notice.state];
+  // Never take a URL from an app reply or guess the environment of an older node.
+  const host = notice.billing_host;
+  const billing = typeof host === 'string' && /^(?:[a-z0-9-]{1,63}\.)?cloud\.lastdb\.com$/.test(host)
+    ? 'https://' + host + '/billing' : null;
   const off = notice.state === 'off';
   const failed = notice.state === 'payment_failed';
   return (
@@ -63,13 +67,13 @@ export default function SyncNotice({ notice }) {
       <div role={off ? 'status' : 'alert'}>
         <strong>{heading}</strong> {detail}
         {failed && <Deadline ms={notice.billing_after_ms} />}
-        {(failed || notice.state === 'payment_required') && (
-          <> <a href="https://cloud.lastdb.com/billing"
+        {billing && (failed || notice.state === 'payment_required') && (
+          <> <a href={billing}
             target="_blank" rel="noopener noreferrer">Fix payment</a></>
         )}
       </div>
       <button type="button" aria-haspopup="dialog" onClick={() => dialog.current.showModal()}>
-        {off ? 'How to resume' : 'Sync options'}
+        {off ? 'How to resume' : !billing && (failed || notice.state === 'payment_required') ? 'Fix payment' : 'Sync options'}
       </button>
       <dialog ref={dialog} aria-labelledby="sync-heading">
         <form method="dialog">
