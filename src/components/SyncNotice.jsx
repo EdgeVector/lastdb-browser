@@ -57,8 +57,9 @@ export default function SyncNotice({ notice }) {
   if (typeof notice?.state !== 'string' || !Object.hasOwn(notices, notice.state)) return null;
   const [heading, detail] = notices[notice.state];
   // Never take a URL from an app reply or guess the environment of an older node.
-  const billing = notice.billing_environment === 'dev' ? 'https://dev.cloud.lastdb.com/billing'
-    : notice.billing_environment === 'prod' ? 'https://cloud.lastdb.com/billing' : null;
+  const host = notice.billing_host;
+  const billing = typeof host === 'string' && /^(?:[a-z0-9-]{1,63}\.)?cloud\.lastdb\.com$/.test(host)
+    ? 'https://' + host + '/billing' : null;
   const off = notice.state === 'off';
   const failed = notice.state === 'payment_failed';
   return (
