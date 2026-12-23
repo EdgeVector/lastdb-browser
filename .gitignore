@@ -2,7 +2,7 @@ node_modules/
 dist/
 .cache/
 
-# Generated operational output stays outside Git (Tom, 2026-10-23).
+# Generated operational output stays outside Git.
 /.evidence/
 /.benchmark-output/
 /benchmark-results/
