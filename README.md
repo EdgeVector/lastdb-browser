@@ -79,11 +79,3 @@ src/components/    DatabaseList · SchemaList · KeyList · RecordPane · FieldP
 ```
 
 This repository has no test suite. The gate (`scripts/ci.sh`) runs `npm ci`, the security audit, the build, syntax checks, and source checks. The `app-preview` job opens the built UI against a generated `lastdb dev up --preset org` session with a local relay, on the newest stable LastDB release and on the newest nightly. Stable lane advisory until a stable LastDB with app API 6 ships; re-require it after that release. The nightly is a warning that does not block. It captures the writer, contributor, reader and direct-owner screens, then stops its bridges and deletes the session. Screenshots and logs stay in CI artifacts. Role, permission and socket correctness require manual review of those screens; the capture command waits only for the database list to appear.
-
-## Contributing
-
-Open issues and pull requests in this repository. LastDB's
-[contributing guide](https://github.com/EdgeVector/lastdb/blob/main/CONTRIBUTING.md)
-and [code of conduct](https://github.com/EdgeVector/lastdb/blob/main/CODE_OF_CONDUCT.md)
-apply here too. Ask questions in
-[LastDB Discussions](https://github.com/EdgeVector/lastdb/discussions).
