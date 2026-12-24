@@ -284,10 +284,14 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
             >
               →
             </button>
-            <span className="mono" title="Position in this cursor-paged listing">
+            <span className="mono" style={{ whiteSpace: 'nowrap' }} title="Position in this cursor-paged listing">
               {rows.length ? `${pager.page.start + 1}–${pager.page.start + rows.length}` : '0'}
             </span>
-            {data?.has_more && <span className="badge">more results</span>}
+            {data?.has_more && (
+              <span className="badge" title="More results: use → to see the next page">
+                more
+              </span>
+            )}
           </>
         )}
         <span style={{ flex: 1 }} />
