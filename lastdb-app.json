@@ -17,7 +17,13 @@
   "metadata": {
     "display_name": "lastdb-browser",
     "description": "Interactive data browser for a local LastDB node: databases -> schemas -> keys -> records -> fields.",
-    "homepage_url": "https://github.com/EdgeVector/lastdb-browser"
+    "homepage_url": "https://github.com/EdgeVector/lastdb-browser",
+    "category": "developer-tools",
+    "tags": [
+      "data-browser",
+      "debugging",
+      "schemas"
+    ]
   },
   "run": {
     "runtime": "command",
