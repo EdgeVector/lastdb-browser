@@ -133,7 +133,9 @@ export async function keyList(databaseId, schemaName, { cursor = null, limit = 1
 
 /**
  * Level 3b — a keyed or range lookup (`ReadByKey` or `ReadByRange` on
- * `POST /app/v6/read`, optionally through a named alternate key `via`).
+ * `POST /app/v6/read`, optionally through a named alternate key `via`). The
+ * list shows keys only, so no field values are read here; opening a row reads
+ * its record.
  */
 export async function keyLookup(databaseId, schemaName, spec, { limit = 100, cursor = null } = {}) {
   const item = {
@@ -141,12 +143,13 @@ export async function keyLookup(databaseId, schemaName, spec, { limit = 100, cur
     schema: schemaName,
     limit,
     ...spec,
+    keys_only: true,
   };
   if (cursor != null && cursor !== '') item.cursor = cursor;
   const page = await read(item, `lookup ${short(schemaName)}`);
   const next = page.next_cursor ?? null;
   return {
-    records: page.records ?? [],
+    keys: page.keys ?? [],
     next_cursor: next,
     has_more: next != null && next !== '',
   };

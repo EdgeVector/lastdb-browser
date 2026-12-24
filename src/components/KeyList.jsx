@@ -3,6 +3,24 @@ import * as api from '../api.js';
 import { useAsync } from '../useAsync.js';
 
 const PAGE_SIZES = [25, 50, 100, 250];
+const FIRST_PAGE = { page: { cursor: null, start: 0 }, history: [] };
+
+/** Cursor position of one paged listing, with the earlier pages for "previous". */
+function usePager() {
+  const [{ page, history }, setState] = useState(FIRST_PAGE);
+  return {
+    page,
+    hasPrevious: history.length > 0,
+    previous: () =>
+      setState((s) => ({ page: s.history[s.history.length - 1], history: s.history.slice(0, -1) })),
+    next: (cursor, count) =>
+      setState((s) => ({
+        page: { cursor, start: s.page.start + count },
+        history: [...s.history, s.page],
+      })),
+    reset: () => setState(FIRST_PAGE),
+  };
+}
 
 /**
  * Level 3 — keys in the selected schema on the selected database.
@@ -13,13 +31,19 @@ const PAGE_SIZES = [25, 50, 100, 250];
  */
 export default function KeyList({ database, schema, selectedKey, onSelect }) {
   const [limit, setLimit] = useState(50);
-  const [browsePage, setBrowsePage] = useState({ cursor: null, start: 0 });
-  const [browseHistory, setBrowseHistory] = useState([]);
+  const browsePager = usePager();
+  const lookupPager = usePager();
   const [mode, setMode] = useState('browse'); // 'browse' | 'lookup'
   const [via, setVia] = useState('');
   const [hashInput, setHashInput] = useState('');
   const [rangeInput, setRangeInput] = useState('');
-  const [lookup, setLookup] = useState(null);
+  const [lookup, setLookupSpec] = useState(null);
+
+  // A different lookup starts again at its first page.
+  function setLookup(spec) {
+    lookupPager.reset();
+    setLookupSpec(spec);
+  }
 
   const primaryDef = schema?.record_keys?.primary ?? { kind: 'hash' };
   const marks = schema?.field_keys ?? {};
@@ -32,29 +56,31 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
       ? null
       : mode === 'lookup'
         ? lookup
-          ? () => api.keyLookup(database.id, schema.name, lookup, { limit })
+          ? () => api.keyLookup(database.id, schema.name, lookup, {
+              cursor: lookupPager.page.cursor,
+              limit,
+            })
           : null
-        : () => api.keyList(database.id, schema.name, { cursor: browsePage.cursor, limit }),
-    [database?.id, schema?.name, mode, browsePage.cursor, limit, JSON.stringify(lookup)],
+        : () => api.keyList(database.id, schema.name, { cursor: browsePager.page.cursor, limit }),
+    [
+      database?.id,
+      schema?.name,
+      mode,
+      browsePager.page.cursor,
+      lookupPager.page.cursor,
+      limit,
+      JSON.stringify(lookup),
+    ],
   );
 
   const { loading, error } = result;
   const data = result.data ?? null;
-  const rows =
-    mode === 'browse'
-      ? (data?.keys ?? []).map((k) => ({ key: k }))
-      : (data?.records ?? []);
+  const rows = data?.keys ?? [];
 
-  function previousBrowsePage() {
-    if (browseHistory.length === 0) return;
-    setBrowsePage(browseHistory[browseHistory.length - 1]);
-    setBrowseHistory((history) => history.slice(0, -1));
-  }
+  const pager = mode === 'browse' ? browsePager : lookupPager;
 
-  function nextBrowsePage() {
-    if (!data?.next_cursor) return;
-    setBrowseHistory((history) => [...history, browsePage]);
-    setBrowsePage({ cursor: data.next_cursor, start: browsePage.start + rows.length });
+  function nextPage() {
+    if (data?.next_cursor) pager.next(data.next_cursor, rows.length);
   }
 
   function runLookup(e) {
@@ -213,8 +239,7 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
         {!loading && !error && rows.length === 0 && (mode === 'browse' || lookup) && (
           <div className="empty-state">No matching keys found.</div>
         )}
-        {rows.map((r, i) => {
-          const k = r.key || {};
+        {rows.map((k, i) => {
           const isSel =
             selectedKey &&
             selectedKey.hash === k.hash &&
@@ -239,13 +264,13 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
       </div>
 
       <div className="pager">
-        {mode === 'browse' ? (
+        {(mode === 'browse' || lookup) && (
           <>
             <button
               type="button"
               className="btn-icon"
-              onClick={previousBrowsePage}
-              disabled={browseHistory.length === 0 || loading}
+              onClick={pager.previous}
+              disabled={!pager.hasPrevious || loading}
               title="Previous page"
             >
               ←
@@ -253,37 +278,39 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
             <button
               type="button"
               className="btn-icon"
-              onClick={nextBrowsePage}
+              onClick={nextPage}
               disabled={!data?.has_more || loading}
               title="Next page"
             >
               →
             </button>
-            <span className="mono" title="Cursor-paged primary key listing">
-              {rows.length ? `${browsePage.start + 1}–${browsePage.start + rows.length}` : '0'}
+            <span className="mono" style={{ whiteSpace: 'nowrap' }} title="Position in this cursor-paged listing">
+              {rows.length ? `${pager.page.start + 1}–${pager.page.start + rows.length}` : '0'}
             </span>
-            <span style={{ flex: 1 }} />
-            <select
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
-                setBrowsePage({ cursor: null, start: 0 });
-                setBrowseHistory([]);
-              }}
-              style={{ padding: '2px 6px', fontSize: 11 }}
-            >
-              {PAGE_SIZES.map((n) => (
-                <option key={n} value={n}>
-                  {n}/page
-                </option>
-              ))}
-            </select>
+            {data?.has_more && (
+              <span className="badge" title="More results: use → to see the next page">
+                more
+              </span>
+            )}
           </>
-        ) : (
-          <span>
-            {rows.length} {rows.length === 1 ? 'record' : 'records'}
-          </span>
         )}
+        <span style={{ flex: 1 }} />
+        <select
+          value={limit}
+          onChange={(e) => {
+            setLimit(Number(e.target.value));
+            browsePager.reset();
+            lookupPager.reset();
+          }}
+          style={{ padding: '2px 6px', fontSize: 11 }}
+          aria-label="Page size"
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}/page
+            </option>
+          ))}
+        </select>
       </div>
     </div>
   );

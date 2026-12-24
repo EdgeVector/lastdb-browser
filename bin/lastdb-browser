@@ -24,7 +24,7 @@ case "${1:-}" in
     ;;
   -h|--help)
     echo "usage: lastdb-browser [--no-open] [--version] [--help]"
-    echo "  LASTDB_BROWSER_PORT  listen port (default 7666)"
+    echo "  LASTDB_BROWSER_PORT  preferred listen port (default 7666)"
     echo "  LASTDB_SOCKET_PATH   managed app socket (set by lastdb app run)"
     echo "  LASTDB_SOCKET        explicit node socket (default LASTDB_HOME/owner.sock or ~/.lastdb/owner.sock)"
     echo "  LASTDB_HOME          node home for direct socket fallback (default ~/.lastdb)"
@@ -61,9 +61,8 @@ if [ ! -f "$APP_ROOT/dist/index.html" ]; then
   exit 1
 fi
 
+# The server opens the browser once it knows which port it serves.
 if [ "$OPEN_BROWSER" = "1" ]; then
-  # Give the bridge a moment to bind before pointing a browser at it.
-  ( sleep 1; command -v open >/dev/null 2>&1 && open "http://127.0.0.1:$PORT" || true ) &
+  exec node "$APP_ROOT/server.mjs" --open
 fi
-
 exec node "$APP_ROOT/server.mjs"

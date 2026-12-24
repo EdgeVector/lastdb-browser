@@ -283,7 +283,7 @@ export default function FieldPane({ schema, field, value, present, onClose }) {
                 title={
                   file.data.openable
                     ? 'Open in the default application'
-                    : 'Refused: macOS would execute this rather than display it'
+                    : 'Open is limited to display file types that are not executable'
                 }
               >
                 Open
@@ -303,7 +303,7 @@ export default function FieldPane({ schema, field, value, present, onClose }) {
             </div>
             {!file.data.openable && (
               <div className="note" style={{ marginTop: 6, color: 'var(--warn)' }}>
-                Executable bundle — Reveal only.
+                Not a display file type — Reveal only.
               </div>
             )}
           </div>
