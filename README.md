@@ -67,7 +67,7 @@ Every node operation goes through `@lastdb/app-sdk` 7.9.0 (`connectApp`, the typ
 
 ## Files & Origin Boundary
 
-A field value that resolves to an existing local path offers *Open*, *Reveal in Finder*, and *Copy path*. Paths come out of the database and are treated as untrusted input: the bridge uses `execFile` with an argument array rather than a shell, and refuses to open executable bundles (Reveal only). The local HTTP bridge binds to `127.0.0.1` only and enforces loopback `Host`, same-origin `Origin` / `Sec-Fetch-Site`, and `application/json` `POST` checks on `/db/*` so untrusted web origins cannot query the bridge or trigger file actions.
+A field value that resolves to an existing local path offers *Open*, *Reveal in Finder*, and *Copy path*. Paths come out of the database and are treated as untrusted input: the bridge uses `execFile` with an argument array rather than a shell, and *Open* is offered only for text, data, PDF, image, audio and video extensions on files with no execute bit. Every other path (including files with no extension, and links whose target fails that check) is Reveal only. The local HTTP bridge binds to `127.0.0.1` only and enforces loopback `Host`, same-origin `Origin` / `Sec-Fetch-Site`, and `application/json` `POST` checks on `/db/*` so untrusted web origins cannot query the bridge or trigger file actions.
 
 ## Layout
 

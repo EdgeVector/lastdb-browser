@@ -120,11 +120,26 @@ function formatError(err, fallback = 'node request failed') {
 // never interpolated into a shell, and checked against disk before offering
 // Open or Reveal.
 
-/** Extensions macOS would EXECUTE rather than display. */
-const EXECUTABLE_SUFFIXES = [
-  '.app', '.command', '.sh', '.bash', '.zsh', '.scpt', '.scptd', '.applescript',
-  '.term', '.workflow', '.action', '.osax', '.pkg', '.mpkg', '.dmg', '.jar',
-];
+/**
+ * Extensions that Open may hand to macOS: types that are displayed or played.
+ * Everything else gets Reveal only.
+ */
+const DISPLAY_SUFFIXES = new Set([
+  '.txt', '.md', '.markdown', '.log', '.csv', '.tsv', '.json', '.yaml', '.yml', '.toml',
+  '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.heic', '.tif', '.tiff', '.bmp',
+  '.mp3', '.m4a', '.aac', '.wav', '.flac', '.mp4', '.m4v', '.mov', '.webm',
+]);
+
+/**
+ * The file Open would launch, or null when it must not. `open` follows links, so
+ * the type and mode checks apply to the link target.
+ */
+async function openTarget(resolved) {
+  const target = await fsp.realpath(resolved);
+  const st = await fsp.stat(target);
+  if (!st.isFile() || (st.mode & 0o111) !== 0) return null;
+  return DISPLAY_SUFFIXES.has(path.extname(target).toLowerCase()) ? target : null;
+}
 
 function pathLike(value) {
   if (typeof value !== 'string') return null;
@@ -163,7 +178,7 @@ async function statSourceFile(raw) {
       is_file: st.isFile(),
       is_dir: st.isDirectory(),
       size: st.size,
-      openable: st.isFile() && !EXECUTABLE_SUFFIXES.includes(path.extname(resolved).toLowerCase()),
+      openable: (await openTarget(resolved)) !== null,
     };
   } catch {
     return { ok: true, exists: false, resolved, reason: 'no such file' };
@@ -173,16 +188,17 @@ async function statSourceFile(raw) {
 async function openSourceFile(raw, reveal) {
   const info = await statSourceFile(raw);
   if (!info.exists) return { ok: false, error: info.reason || 'no such file' };
-  if (!reveal && !info.openable) {
+  const target = reveal ? info.resolved : await openTarget(info.resolved);
+  if (!target) {
     return {
       ok: false,
-      error: 'refusing to open an executable bundle — use Reveal instead',
+      error: 'Open is limited to display file types that are not executable — use Reveal instead',
     };
   }
   if (process.platform !== 'darwin') {
     return { ok: false, error: `opening files is macOS-only (platform: ${process.platform})` };
   }
-  const args = reveal ? ['-R', info.resolved] : [info.resolved];
+  const args = reveal ? ['-R', target] : [target];
   return new Promise((resolve) => {
     execFile('open', args, (err) => {
       if (err) resolve({ ok: false, error: err.message });
