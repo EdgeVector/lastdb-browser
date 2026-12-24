@@ -8,7 +8,7 @@ A `stable` registry channel is a distribution lane; the declared `stable` stage 
 
 - **CLI launcher (`lastdb-browser`)**:
   - Options: `--no-open`, `--help` (`-h`), and `--version` (`-V`), plus non-zero exit (`2`) on unknown flags.
-  - Environment variables: `LASTDB_SOCKET_PATH` (managed app socket precedence), `LASTDB_SOCKET` (explicit socket override), `LASTDB_HOME` (direct fallback home), `LASTDB_APP` (`X-LastDB-App` header on the app socket), and `LASTDB_BROWSER_PORT` / `PORT` (preferred loopback listen port, default `7666`).
+  - Environment variables: `LASTDB_SOCKET_PATH` (managed app socket precedence), `LASTDB_SOCKET` (explicit socket override), `LASTDB_HOME` (direct fallback home), and `LASTDB_BROWSER_PORT` / `PORT` (preferred loopback listen port, default `7666`).
 - **Permissions and data preservation**:
   - Browser owns **no** schemas (`"schemas": []`) and writes **no** records (`"write": []`), requesting read access (`"read": "*"`) and the `"databases"` extension (`"extensions": ["databases"]`) only.
   - Compatible minor and patch releases preserve existing LastDB node data untouched and do not broaden required write grants.
@@ -17,6 +17,8 @@ A `stable` registry channel is a distribution lane; the declared `stable` stage 
   - Loopback-only HTTP bridge (`127.0.0.1`) enforcing trusted loopback `Host` headers, same-origin `Origin` / `Sec-Fetch-Site` checks on `/db/*`, `Content-Type: application/json` on `POST` routes, and non-executable local file reveal/open safeguards.
 
 Internal React component structure, visual styling tokens, and `/db/*` browser-to-bridge JSON shapes between the bundled SPA and bundled `server.mjs` evolve together inside each shipped release and are not an external cross-version library API.
+
+The bridge always sends `X-LastDB-App: lastdb-browser`; `LASTDB_APP` does not change it.
 
 Breaking a supported launcher command, flag, environment variable, or read-only permission boundary, or moving to another LastDB app API version, requires a major release. Compatible feature additions increment minor (`MAJOR.MINOR.0`); compatible fixes, UI refinements, documentation, and release tooling increment patch (`MAJOR.MINOR.PATCH`).
 

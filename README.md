@@ -28,7 +28,7 @@ The footer logs every node request with its latency and response size.
 
 ## Cloud sync notices
 
-When you launch Browser without `--db`, a compatible node can include a local sync notice in the database list.
+A compatible node can include a local sync notice in the database list.
 Browser keeps payment failures visible, including the earliest possible deletion date when available.
 Select **Sync options** to copy a command for the owner to run in Terminal. Browser cannot run
 those commands or access a payment account. Turning sync off replaces the warning with a
@@ -41,18 +41,20 @@ or an older node may omit the notice. The owner can inspect the connected home w
 ## Run
 
 ```bash
-npm install && npm start
+lastdb app install lastdb-browser
+lastdb-browser
 ```
 
-Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
-`npm run dev` runs Vite on :7667 against the bridge on :7666 for UI work.
+This starts the bridge on http://127.0.0.1:7666 and opens it; `--no-open` skips
+the browser. From a checkout, `npm install && npm start` builds the UI and runs
+the bridge, and `npm run dev` runs Vite on :7667 against the bridge on :7666 for
+UI work.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `LASTDB_SOCKET_PATH` | set by the app launcher | App socket. It takes precedence over an explicit owner socket so launched record reads retain their app context. |
 | `LASTDB_SOCKET` | `$LASTDB_HOME/owner.sock`, or `~/.lastdb/owner.sock` | Explicit node socket when running the bridge directly. |
 | `LASTDB_HOME` | `~/.lastdb` | Node home used for the direct-launch socket fallback. |
-| `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
 | `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Preferred bridge port |
 
 A second launch for the same socket and version reuses the running bridge. If the
