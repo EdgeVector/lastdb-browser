@@ -40,3 +40,10 @@ record keys, field types and data when qualifying an upgrade.
 
 Show optional sync notices from the database list on App API 6 sockets without a database binding.
 The owner can copy management commands. Browser retains its read-only permissions.
+
+## 5.2.0
+
+Keyed lookups are paged, read keys only and show when there are more results. The URL hash keeps the open selection.
+A second launch reuses a running bridge for the same socket and version, or takes a free port.
+*Open* is limited to display file types with no execute bit; *Reveal* works for every path.
+Requirements and permissions are unchanged.
