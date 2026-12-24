@@ -83,13 +83,13 @@ function sample(endpoint, request) {
   if (endpoint === '/db/databases') return { databases };
   if (endpoint === '/db/schemas') return { schemas };
   if (endpoint !== '/db/read') return {};
-  const { kind, schema: name, key, via, range } = request.postDataJSON();
+  const { kind, schema: name, key, via, range, keys_only } = request.postDataJSON();
   const rows = name === 'Checkpoints' ? checkpoints : notes;
   if (kind === 'key_list') return { keys: rows.map(row => row.key) };
   const records = rows.filter(row => via ? row.record[via] === range.hash :
     row.key.hash === (key?.hash ?? range?.hash) &&
     (key?.range == null || key.range === row.key.range));
-  return { records };
+  return keys_only ? { keys: records.map(row => row.key) } : { records };
 }
 
 const browser = await chromium.launch();

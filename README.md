@@ -61,7 +61,7 @@ Every node operation goes through `@lastdb/app-sdk` 7.9.0 (`connectApp`, the typ
 | 1b · Grant settings | `client.databasesGrantsAction` / `databasesRelaysAction` / `databasesHeadsAction({ action, database })` | Folded signed member grants (`role`, `until_ms`, `period_ms`, `renew_until_ms`), public read (`any`), signed relays, and held stream heads when clicking a database's grant badge or permissions. |
 | 2 · Schemas | `client.databasesSchemasAction({ action: "schemas", database, include_full: true })` + one `client.read({ reads })` (`kind: "key_list", limit: 1` per schema; the SDK splits the list) | All non-empty schemas on the selected database, including `record_keys`, field types, descriptions, and field hashes. |
 | 3 · Keys (browse) | `client.read({ reads: [{ database, schema, kind: "key_list", limit, cursor }] })` | Cursor-paged primary key identities; reads no field values. |
-| 3 · Keys (lookup) | `client.read({ reads: [{ database, schema, kind: "range", range: { kind: "all", hash }, via? }] })` | Direct primary or alternate-key lookup (`ReadByKey` / `ReadByRange`). |
+| 3 · Keys (lookup) | `client.read({ reads: [{ database, schema, kind: "range", range: { kind: "all", hash }, via?, keys_only: true, limit, cursor }] })` | Cursor-paged primary or alternate-key lookup (`ReadByKey` / `ReadByRange`); returns keys, no field values. |
 | 4 · Record | `client.read({ reads: [{ database, schema, kind: "key", key }] })` | Full record (`record`, `revision`, `created_by`, `updated_by`, `file`, `inline_file`) for one primary key. |
 | 5 · Field | none | Reuses the field value and schema metadata already loaded. |
 

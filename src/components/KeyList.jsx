@@ -75,10 +75,7 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
 
   const { loading, error } = result;
   const data = result.data ?? null;
-  const rows =
-    mode === 'browse'
-      ? (data?.keys ?? []).map((k) => ({ key: k }))
-      : (data?.records ?? []);
+  const rows = data?.keys ?? [];
 
   const pager = mode === 'browse' ? browsePager : lookupPager;
 
@@ -242,8 +239,7 @@ export default function KeyList({ database, schema, selectedKey, onSelect }) {
         {!loading && !error && rows.length === 0 && (mode === 'browse' || lookup) && (
           <div className="empty-state">No matching keys found.</div>
         )}
-        {rows.map((r, i) => {
-          const k = r.key || {};
+        {rows.map((k, i) => {
           const isSel =
             selectedKey &&
             selectedKey.hash === k.hash &&
