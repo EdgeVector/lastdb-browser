@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api.js';
 import { short } from './api.js';
 import { useAsync } from './useAsync.js';
+import { readSelection, writeSelection } from './urlSelection.js';
 import SyncNotice from './components/SyncNotice.jsx';
 import DatabaseList from './components/DatabaseList.jsx';
 import SchemaList from './components/SchemaList.jsx';
@@ -48,6 +49,9 @@ export default function App() {
   const [grantsDbId, setGrantsDbId] = useState(null);
   const [status, setStatus] = useState(null);
   const columnsRef = useRef(null);
+  // The linked selection still to be opened. A click by the user drops it.
+  const restore = useRef(undefined);
+  if (restore.current === undefined) restore.current = readSelection();
 
   const loadDatabases = useCallback(async () => {
     const request = ++listRequest.current;
@@ -132,6 +136,36 @@ export default function App() {
     [database?.id, schema?.name, key?.hash, key?.range],
   );
 
+  // Declared before the restore effect, so a half-restored selection never
+  // replaces the link being opened.
+  useEffect(() => {
+    if (restore.current) return;
+    writeSelection({ database: database?.id, schema: schema?.name, key, field });
+  }, [database?.id, schema?.name, key?.hash, key?.range, field]);
+
+  // Open the linked selection one level at a time as each list arrives.
+  useEffect(() => {
+    const want = restore.current;
+    if (!want || dbState.loading || dbState.error) return;
+    if (!database) {
+      const db = databases.find((d) => d.id === want.database);
+      if (db) setDatabase(db);
+      else restore.current = null;
+      return;
+    }
+    if (!want.schema) {
+      restore.current = null;
+      return;
+    }
+    if (!catalog) return;
+    restore.current = null;
+    const linked = catalog.schemas.find((s) => s.name === want.schema);
+    if (!linked) return;
+    setSchema(linked);
+    setKey(want.key);
+    setField(want.key ? want.field : null);
+  }, [databases, dbState, database, catalog]);
+
   function scrollColumnIntoView(selector) {
     requestAnimationFrame(() => {
       const el = columnsRef.current?.querySelector(selector);
@@ -140,6 +174,7 @@ export default function App() {
   }
 
   function selectDatabase(db) {
+    restore.current = null;
     setDatabase(db);
     setSchema(null);
     setKey(null);
@@ -148,6 +183,7 @@ export default function App() {
   }
 
   function selectSchema(s) {
+    restore.current = null;
     setSchema(s);
     setKey(null);
     setField(null);

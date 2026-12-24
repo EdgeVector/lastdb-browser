@@ -20,6 +20,10 @@ databases ──▶ schemas ──▶ keys ──▶ record ──▶ field
 4. Inspect the record's metadata (`revision`, `created_by`, `updated_by`, `file`) and field values.
 5. Click any field to view its pretty-printed content, field hash, and local file actions without another node request.
 
+The URL hash holds the open database, schema, key and field, so a reload keeps
+your place and the address can be copied as a link to a record. Key values appear
+in that address, and so in browser history.
+
 The footer logs every node request with its latency and response size.
 
 ## Cloud sync notices
