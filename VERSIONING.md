@@ -8,7 +8,7 @@ A `stable` registry channel is a distribution lane; the declared `stable` stage 
 
 - **CLI launcher (`lastdb-browser`)**:
   - Options: `--no-open`, `--help` (`-h`), and `--version` (`-V`), plus non-zero exit (`2`) on unknown flags.
-  - Environment variables: `LASTDB_SOCKET_PATH` (managed app socket precedence), `LASTDB_SOCKET` (explicit socket override), `LASTDB_HOME` (direct fallback home), `LASTDB_APP` (`X-LastDB-App` header on the app socket), and `LASTDB_BROWSER_PORT` / `PORT` (loopback listen port, default `7666`).
+  - Environment variables: `LASTDB_SOCKET_PATH` (managed app socket precedence), `LASTDB_SOCKET` (explicit socket override), `LASTDB_HOME` (direct fallback home), `LASTDB_APP` (`X-LastDB-App` header on the app socket), and `LASTDB_BROWSER_PORT` / `PORT` (preferred loopback listen port, default `7666`).
 - **Permissions and data preservation**:
   - Browser owns **no** schemas (`"schemas": []`) and writes **no** records (`"write": []`), requesting read access (`"read": "*"`) and the `"databases"` extension (`"extensions": ["databases"]`) only.
   - Compatible minor and patch releases preserve existing LastDB node data untouched and do not broaden required write grants.

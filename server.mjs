@@ -22,8 +22,9 @@ import {
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+
 if (process.argv.includes('--version') || process.argv.includes('-V')) {
-  const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
   console.log(`lastdb-browser ${pkg.version}`);
   process.exit(0);
 }
@@ -212,15 +213,18 @@ async function openSourceFile(raw, reveal) {
 // ---------------------------------------------------------------------------
 
 const MAX_JSON_BODY_BYTES = 64 * 1024;
-const TRUSTED_HOSTS = new Set([
-  `127.0.0.1:${PORT}`,
-  `localhost:${PORT}`,
-  `[::1]:${PORT}`,
-  ...(process.env.LASTDB_BROWSER_ALLOW_DEV_ORIGIN === '1'
-    ? ['127.0.0.1:7667', 'localhost:7667', '[::1]:7667']
-    : []),
-]);
-const TRUSTED_ORIGINS = new Set(Array.from(TRUSTED_HOSTS, (h) => `http://${h}`));
+const DEV_ORIGIN = process.env.LASTDB_BROWSER_ALLOW_DEV_ORIGIN === '1';
+const TRUSTED_HOSTS = new Set();
+const TRUSTED_ORIGINS = new Set();
+
+// Filled once the listen port is known.
+function trustPort(port) {
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]) {
+    TRUSTED_HOSTS.add(host);
+    TRUSTED_ORIGINS.add(`http://${host}`);
+  }
+}
+if (DEV_ORIGIN) trustPort(7667);
 
 function isTrustedHost(req) {
   const host = (req.headers.host || '').trim().toLowerCase();
@@ -380,6 +384,12 @@ const server = http.createServer(async (req, res) => {
   }
 
   try {
+    // --- which bridge this is (no node call; used by a second launch) ------
+    if (p === '/db/instance') {
+      sendJson(res, 200, { app: CLIENT_ID, version: pkg.version, socket: SOCKET });
+      return;
+    }
+
     // --- bridge & node health ----------------------------------------------
     if (p === '/db/health') {
       const sock = resolveSocketPath();
@@ -662,10 +672,91 @@ function shutdown() {
 process.on('SIGTERM', shutdown);
 process.on('SIGINT', shutdown);
 
-server.listen(PORT, HOST, () => {
-  console.log(`[bridge] LastDB Browser bridge on http://${HOST}:${PORT}`);
-  console.log(`[bridge] socket: ${SOCKET}`);
-  if (!fs.existsSync(SOCKET)) {
-    console.warn('[bridge] WARNING: socket not found — is the LastDB node running?');
+// ---------------------------------------------------------------------------
+// startup
+// ---------------------------------------------------------------------------
+
+/** The preferred port, the ten after it, then any free one (0). */
+const PORT_CANDIDATES = DEV_ORIGIN
+  ? [PORT] // Vite proxies to this port only, and uses the next one itself.
+  : [...Array.from({ length: 11 }, (_, i) => PORT + i).filter((port) => port <= 65535), 0];
+
+function listen(port) {
+  return new Promise((resolve, reject) => {
+    const onError = (err) => {
+      server.off('listening', onListening);
+      reject(err);
+    };
+    const onListening = () => {
+      server.off('error', onError);
+      resolve(server.address().port);
+    };
+    server.once('error', onError);
+    server.once('listening', onListening);
+    server.listen(port, HOST);
+  });
+}
+
+/** What the server on a busy port says it is, or null. */
+function instanceAt(port) {
+  return new Promise((resolve) => {
+    const req = http.get(
+      { host: HOST, port, path: '/db/instance', agent: false, signal: AbortSignal.timeout(1000) },
+      (res) => {
+        let body = '';
+        res.on('data', (chunk) => {
+          body += chunk;
+          if (body.length > MAX_JSON_BODY_BYTES) req.destroy();
+        });
+        res.on('error', () => resolve(null));
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch {
+            resolve(null);
+          }
+        });
+      },
+    );
+    req.on('error', () => resolve(null));
+    req.on('close', () => setImmediate(resolve, null));
+  });
+}
+
+function openBrowser(port) {
+  if (!process.argv.includes('--open')) return;
+  execFile('open', [`http://${HOST}:${port}`], () => {});
+}
+
+async function start() {
+  for (const candidate of PORT_CANDIDATES) {
+    let port;
+    try {
+      port = await listen(candidate);
+    } catch (err) {
+      if (err.code !== 'EADDRINUSE' || DEV_ORIGIN) throw err;
+      const other = await instanceAt(candidate);
+      if (other?.app === CLIENT_ID && other.version === pkg.version && other.socket === SOCKET) {
+        console.log(`[bridge] already running on http://${HOST}:${candidate} for ${SOCKET}`);
+        openBrowser(candidate);
+        return;
+      }
+      continue;
+    }
+    trustPort(port);
+    if (port !== PORT) console.log(`[bridge] port ${PORT} is in use; using ${port}`);
+    console.log(`[bridge] LastDB Browser bridge on http://${HOST}:${port}`);
+    console.log(`[bridge] socket: ${SOCKET}`);
+    if (!fs.existsSync(SOCKET)) {
+      console.warn('[bridge] WARNING: socket not found — is the LastDB node running?');
+    }
+    openBrowser(port);
+    return;
   }
+  throw new Error('no free loopback port');
+}
+
+start().catch((err) => {
+  console.error(`[bridge] could not start: ${err.message}`);
+  process.exit(1);
 });

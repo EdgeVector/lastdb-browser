@@ -49,7 +49,11 @@ Then open http://127.0.0.1:7666. `npm start` builds the UI and runs the bridge;
 | `LASTDB_SOCKET` | `$LASTDB_HOME/owner.sock`, or `~/.lastdb/owner.sock` | Explicit node socket when running the bridge directly. |
 | `LASTDB_HOME` | `~/.lastdb` | Node home used for the direct-launch socket fallback. |
 | `LASTDB_APP` | unset | App ID sent as `X-LastDB-App` on the app socket |
-| `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Bridge port |
+| `LASTDB_BROWSER_PORT` / `PORT` | `7666` | Preferred bridge port |
+
+A second launch for the same socket and version reuses the running bridge. If the
+port belongs to anything else, including a Browser on another socket, the new
+bridge takes a free port and prints its address.
 
 ## SDK calls
 
